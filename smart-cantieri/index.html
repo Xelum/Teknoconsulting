@@ -12,9 +12,9 @@ html{scroll-behavior:smooth;scroll-padding-top:95px}body{font-size:14px}header{p
 @media(max-width:850px){header{position:static;padding:14px}.summary-main{gap:12px}.site-summary{padding:15px}.panel{padding:15px}.dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.work-toolbar{grid-template-columns:1fr 1fr}.work-toolbar #workCount{grid-column:1/-1}.filter-tools{grid-template-columns:1fr}.progress-cell{min-width:220px}.hero-percent{font-size:32px}.summary-meta{gap:6px}}
 @media(max-width:500px){.summary-main{display:block}.summary-track{margin-top:10px}.work-toolbar{grid-template-columns:1fr}.metric{padding:13px 10px}.cloud-chip{font-size:10px}.macro-meter{min-width:90px}}
 @media print{header{position:static}.dashboard-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.filtered-out{display:revert!important}details.filtered-out{display:block!important}tr.filtered-out{display:table-row!important}.site-summary,.panel,.metric{box-shadow:none}.progress-cell{min-width:70px;width:auto}.macro{break-inside:auto}.voce-table tr{break-inside:avoid}.quick-buttons,.item-slider,.progress-legend,.section-links{display:none!important}.tablewrap{overflow:visible}.portfolio-table .site-name{min-width:0}.portfolio-progress{min-width:0}.item-progress input{font-size:12px;width:50px}.portfolio-table td{padding:5px}.portfolio-table{font-size:10px}body{background:white}}
-.role-chip{align-self:center;white-space:nowrap;border-radius:20px;padding:6px 10px;font-size:11px;font-weight:700;background:#e6edf5;color:#243b53}.role-chip[data-role=editor]{background:#e5f4e9;color:#176746}.role-chip[data-role=viewer]{background:#dcecff;color:#1c528a}.read-tag{border-radius:8px;padding:5px 9px;background:#e4eefb;color:#205d9a;font-size:12px;font-weight:650}.read-value{padding:10px 12px;border:1px solid #e0e7ef;background:#f6f9fc;border-radius:8px;min-height:42px;overflow-wrap:anywhere}.read-notes{white-space:pre-wrap}.viewer-progress{min-width:100px}.viewer-progress strong{display:block;font-size:19px;margin-bottom:6px}.macro-dates.muted{padding:10px 0 0}.viewer-progress .bar{margin-bottom:4px}@media print{.read-value{border:0;background:white;padding:2px}.read-tag{background:white}}</style>
+.role-chip{align-self:center;white-space:nowrap;border-radius:20px;padding:6px 10px;font-size:11px;font-weight:700;background:#e6edf5;color:#243b53}.role-chip[data-role=editor]{background:#e5f4e9;color:#176746}.role-chip[data-role=viewer]{background:#dcecff;color:#1c528a}.read-tag{border-radius:8px;padding:5px 9px;background:#e4eefb;color:#205d9a;font-size:12px;font-weight:650}.read-value{padding:10px 12px;border:1px solid #e0e7ef;background:#f6f9fc;border-radius:8px;min-height:42px;overflow-wrap:anywhere}.read-notes{white-space:pre-wrap}.viewer-progress{min-width:100px}.viewer-progress strong{display:block;font-size:19px;margin-bottom:6px}.macro-dates.muted{padding:10px 0 0}.viewer-progress .bar{margin-bottom:4px}@media print{.read-value{border:0;background:white;padding:2px}.read-tag{background:white}}.pdf-action{border-color:#d6b43e;background:#fff3c6;color:#17212b;font-weight:700}.pdf-action:hover{background:#ffeb9c}</style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-</head><body><header><div class="brand"><b>TEKNO</b> CONSULTING<small>GROUP / SMART CANTIERI</small></div><nav id="mainNav" class="hidden"><span id="cloudState" class="cloud-chip" role="status" aria-live="polite">Connessione…</span><span id="roleChip" class="role-chip"></span><button id="nav-home" onclick="home()">Dashboard</button><button id="nav-new" onclick="newSite()">+ Nuovo cantiere</button><button id="nav-backup" onclick="backup()">Archivio e report</button><button onclick="logoutCloud()">Esci</button></nav></header><main id="app"><div class="panel">Connessione a Firebase…</div></main><footer>SMART CANTIERI · V1.8 · Archivio condiviso Firebase · Stime gestionali, non SAL contabili</footer><div id="toast" role="status"></div>
+</head><body><header><div class="brand"><b>TEKNO</b> CONSULTING<small>GROUP / SMART CANTIERI</small></div><nav id="mainNav" class="hidden"><span id="cloudState" class="cloud-chip" role="status" aria-live="polite">Connessione…</span><span id="roleChip" class="role-chip"></span><button id="nav-home" onclick="home()">Dashboard</button><button id="nav-new" onclick="newSite()">+ Nuovo cantiere</button><button id="nav-backup" onclick="backup()">Archivio e report</button><button onclick="logoutCloud()">Esci</button></nav></header><main id="app"><div class="panel">Connessione a Firebase…</div></main><footer>SMART CANTIERI · V1.9 · Archivio condiviso Firebase · Stime gestionali, non SAL contabili</footer><div id="toast" role="status"></div>
 <script>
 'use strict';
 const KEY='tekno.smartcantieri.v1', $=id=>document.getElementById(id), app=$('app'), E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), num=v=>{if(typeof v==='number')return Number.isFinite(v)?v:0;let s=String(v??'').trim().replace(/[€%\s]/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');let n=Number(s);return Number.isFinite(n)?n:0}, clamp=v=>Math.min(100,Math.max(0,num(v))), money=v=>Number(v||0).toLocaleString('it-IT',{style:'currency',currency:'EUR'}), pct=v=>v.toLocaleString('it-IT',{maximumFractionDigits:1})+'%', day=v=>v?new Date(v+'T12:00:00').toLocaleDateString('it-IT'):'—', today=()=>new Date().toLocaleDateString('en-CA'), uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -164,7 +164,7 @@ function title(t,d,extra=''){return '<div class="titlebar"><div><div class="eyeb
 function home(){
  if(!requireCloud())return;currentView='home';active=null;nav('home');
  const completed=sites.filter(s=>status(s)[1]==='ok').length,late=sites.filter(s=>status(s)[1]==='late').length,amounts=portfolioAmounts(sites),p=portfolioProgress(sites);
- app.innerHTML=title('Dashboard',canEdit()?'Controllo operativo delle commesse':'Consultazione direzionale · sola lettura','<button onclick="exportExcel()">Esporta Excel</button>'+(canEdit()?'<button class="primary" onclick="newSite()">+ Importa cantiere</button>':''))+
+ app.innerHTML=title('Dashboard',canEdit()?'Controllo operativo delle commesse':'Consultazione direzionale · sola lettura','<button onclick="exportExcel()">Esporta Excel</button><button class="pdf-action" onclick="exportDashboardPDF()">Esporta PDF</button>'+(canEdit()?'<button class="primary" onclick="newSite()">+ Importa cantiere</button>':''))+
  '<div class="grid dashboard-grid">'+metric('Cantieri registrati',String(sites.length),completed+' completati','neutral')+metric('Da completare',String(sites.length-completed),'Inclusi quelli da avviare','blue')+metric('Valore totale CME',moneyOrDash(amounts.cme),amounts.cmeCount+'/'+sites.length+' cantieri valorizzati','gold')+metric('Importi contrattuali',moneyOrDash(amounts.contract),amounts.contractCount+'/'+sites.length+' contratti valorizzati','gold')+metric('Avanzamento portafoglio',p==null?'—':pct(p),'Ponderato sul valore monitorato','green',p==null?'':bar(p))+metric('Fine stimata superata',String(late),'Cantieri non completati','red')+'</div>'+
  '<div class="panel portfolio-panel"><div class="row"><div><div class="eyebrow">Quadro operativo</div><h2>Portafoglio cantieri</h2></div><div id="resultCount" class="muted" aria-live="polite"></div></div><div class="filter-tools no-print"><div><label for="search">Cerca cantiere</label><input id="search" value="'+E(dashQuery)+'" placeholder="Indirizzo, codice o referente..." oninput="dashQuery=this.value;renderRows()"></div><div><label for="sortSites">Ordina per</label><select id="sortSites" onchange="dashSort=this.value;renderRows()">'+[['name','Nome cantiere'],['end','Fine stimata'],['progress','Avanzamento (decrescente)'],['value','Valore CME (decrescente)'],['ref','Referente'],['updated','Ultimo aggiornamento']].map(([k,l])=>'<option value="'+k+'" '+(k===dashSort?'selected':'')+'>'+l+'</option>').join('')+'</select></div></div><div id="siteFilters" class="filter-chips no-print"></div>'+progressLegend()+'<div id="rows"></div></div>';renderRows();
 }
@@ -332,13 +332,95 @@ async function removeSite(){if(!requireEditor()||!active||!confirm('Eliminare de
 function download(name,data,type){let a=document.createElement('a'),url=URL.createObjectURL(new Blob([data],{type}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 function exportJSON(){if(!requireEditor())return;download('tekno-cantieri-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({version:1,sites},null,2),'application/json')}
 async function restore(file){if(!file||!requireEditor())return;try{let obj=JSON.parse(await file.text());if(!Array.isArray(obj.sites))throw Error('Backup non valido');if(!confirm('Importare i cantieri del backup nel database condiviso? Quelli già presenti saranno saltati.'))return;await importCloudSites(obj.sites)}catch(e){toast('Errore: '+e.message)}}
+// Dashboard report: standalone vector PDF, no external libraries or network requests.
+function dashboardPDF(rows,now=new Date()){
+ const W=841.89,H=595.28,M=30,R=W-M,B=H-35,ink='#17212b',muted='#526174',gold='#e2af17';
+ const pages=[];let cmds=[],y=0;const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+ const cleanText=v=>String(v??'').replace(/[\r\n\t]+/g,' ').replace(/\s+/g,' ').trim();
+ const cp={'€':128,'–':150,'—':151,'‘':145,'’':146,'“':147,'”':148,'…':133,'•':149,'Œ':140,'œ':156,'Š':138,'š':154,'Ÿ':159,'Ž':142,'ž':158};
+ function enc(v){return [...cleanText(v)].map(c=>{const n=c.codePointAt(0);return (n>=32&&n<=126||n>=160&&n<=255?n:cp[c]??63).toString(16).padStart(2,'0')}).join('')}
+ const f=n=>Number(n.toFixed(2)),rgb=c=>[1,3,5].map(i=>(parseInt(c.slice(i,i+2),16)/255).toFixed(4)).join(' ');
+ function rect(x,t,w,hh,c){cmds.push(rgb(c)+' rg '+f(x)+' '+f(H-t-hh)+' '+f(w)+' '+f(hh)+' re f')}
+ function measure(v,size,bold=false){ctx.font=(bold?'bold ':'')+size+'px Arial';return ctx.measureText(cleanText(v)).width*1.04}
+ function fit(v,size,width,bold=false){let s=cleanText(v);if(measure(s,size,bold)<=width)return s;while(s.length&&measure(s+'…',size,bold)>width)s=s.slice(0,-1);return s+'…'}
+ function wrap(v,size,width,bold=false){let words=cleanText(v).split(' '),out=[],line='';for(let word of words){if(measure(word,size,bold)>width){if(line){out.push(line);line=''}let part='';for(const c of word){if(part&&measure(part+c,size,bold)>width){out.push(part);part=''}part+=c}line=part;continue}const next=line?line+' '+word:word;if(line&&measure(next,size,bold)>width){out.push(line);line=word}else line=next}if(line||!out.length)out.push(line);return out}
+ function text(v,x,t,size=10,color=ink,bold=false,align='left'){const s=cleanText(v);if(align==='right')x-=measure(s,size,bold)/1.04;cmds.push('BT /'+(bold?'F2':'F1')+' '+size+' Tf '+rgb(color)+' rg 1 0 0 1 '+f(x)+' '+f(H-t)+' Tm <'+enc(s)+'> Tj ET')}
+ function barPDF(p,x,t,w){rect(x,t,w,5,'#e1e6eb');if(p>0)rect(x,t,w*clamp(p)/100,5,progressColor(p))}
+ const date=now.toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'});
+ const amounts=portfolioAmounts(rows),complete=rows.filter(s=>status(s)[1]==='ok').length,late=rows.filter(s=>status(s)[1]==='late').length,progress=portfolioProgress(rows);
+ const columns=[['CANTIERE / REFERENTE',240],['VALORE CME',115],['CONTRATTO',115],['AVANZAMENTO',112],['FINE STIMATA',90],['STATO',109.89]];
+ const xs=[M];for(const [,width] of columns)xs.push(xs[xs.length-1]+width);
+ function tableHead(){rect(M,y,R-M,23,'#eaf0f5');columns.forEach(([label],i)=>text(label,xs[i]+7,y+15,8.5,muted,true));y+=23}
+ function startPage(first){
+  cmds=[];rect(0,0,W,7,gold);text('TEKNO CONSULTING GROUP',M,30,13,ink,true);text('SMART CANTIERI',R,30,10,muted,true,'right');
+  text(first?'Dashboard cantieri':'Dashboard cantieri - continua',M,57,22,ink,true);text('Estratto il '+date,R,56,10,muted,false,'right');
+  y=72;
+  if(first){
+   const cards=[['Cantieri registrati',String(rows.length),complete+' completati','#748296'],['Da completare',String(rows.length-complete),'Inclusi da avviare','#2874c6'],['Valore totale CME',moneyOrDash(amounts.cme),amounts.cmeCount+'/'+rows.length+' valorizzati',gold],['Importi contrattuali',moneyOrDash(amounts.contract),amounts.contractCount+'/'+rows.length+' valorizzati',gold],['Avanzamento portafoglio',progress==null?'—':pct(progress),'Ponderato sul valore','#23865e'],['Fine stimata superata',String(late),'Non completati','#b84540']];
+   const cw=(R-M-5*7)/6;
+   cards.forEach(([label,value,sub,color],i)=>{const x=M+i*(cw+7);rect(x,y,cw,62,'#f3f6f9');rect(x,y,cw,3,color);text(fit(label,8.5,cw-12,true),x+6,y+16,8.5,muted,true);let size=16;while(size>10&&measure(value,size,true)>cw-12)size--;text(fit(value,size,cw-12,true),x+6,y+37,size,ink,true);text(fit(sub,8,cw-12),x+6,y+52,8,muted)});
+   y+=85;text('Portafoglio cantieri',M,y,14,ink,true);text(rows.length+' cantieri - archivio completo',R,y,9,muted,false,'right');y+=10;
+   if(pendingWrites||lastWriteError||cloudCached){text('Attenzione: stato di sincronizzazione non definitivo; verificare il database prima di utilizzare il report.',M,y+10,9,'#b84540',true);y+=17}
+  }
+  tableHead()
+ }
+ function endPage(){pages.push(cmds.slice())}
+ startPage(true);
+ if(!rows.length){text('Nessun cantiere registrato.',M+7,y+18,10,muted);y+=30}
+ rows.forEach((s,i)=>{
+  const t=stats(s),st=displayStatus(s),sub=[s.code,s.ref].filter(Boolean).join(' · ')||'Referente da inserire';
+  const lines=wrap(s.name,10,columns[0][1]-14,true),details=wrap(sub,8.5,columns[0][1]-14);
+  // Very long descriptions continue on subsequent rows/pages rather than overflowing.
+  const chunks=[];for(let k=0;k<lines.length;k+=24)chunks.push({names:lines.slice(k,k+24),meta:[]});
+  for(let k=0;k<details.length;k+=10){const piece=details.slice(k,k+10);const last=chunks[chunks.length-1];if(last&&last.names.length*12+last.meta.length*11+piece.length*11<=300)last.meta.push(...piece);else chunks.push({names:[],meta:piece})}
+  chunks.forEach((chunk,idx)=>{
+   const rh=Math.max(36,12+chunk.names.length*12+chunk.meta.length*11);
+   if(y+rh>B-13){endPage();startPage(false)}
+   rect(M,y,R-M,rh,i%2===0?'#ffffff':'#f7f9fc');rect(M,y+rh-0.7,R-M,0.7,'#e1e6eb');
+   chunk.names.forEach((l,j)=>text(l,M+7,y+13+j*12,10,ink,true));
+   chunk.meta.forEach((l,j)=>text(l,M+7,y+13+chunk.names.length*12+j*11,8.5,muted));
+   if(idx===0){
+    text(fit(moneyOrDash(cmeTotal(s)),10,columns[1][1]-14),xs[2]-7,y+16,10,ink,false,'right');
+    text(fit(s.contractAmount==null?'Da inserire':money(s.contractAmount),10,columns[2][1]-14),xs[3]-7,y+16,10,s.contractAmount==null?muted:ink,false,'right');
+    text(pct(t.p),xs[3]+7,y+15,10,progressColor(t.p),true);barPDF(t.p,xs[3]+7,y+22,columns[3][1]-14);
+    text(s.end?day(s.end):'Da inserire',xs[4]+7,y+16,9,st[1]==='late'?'#b84540':ink);
+    const colors={ok:'#137a4b',near:'#23865e',running:'#2874c6',idle:'#526174',late:'#b84540'};
+    text(fit(st[0],9,columns[5][1]-14,true),xs[5]+7,y+16,9,colors[st[1]]||muted,true)
+   }else text('Segue',xs[5]+7,y+16,8,muted);
+   y+=rh
+  })
+ });
+ endPage();
+ // All bytes in the file are ASCII; text is hex encoded in WinAnsi, so xref offsets are exact.
+ const objects=['','<< /Type /Catalog /Pages 2 0 R >>','', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];
+ const kids=[];
+ pages.forEach((lines,i)=>{
+  cmds=lines;rect(M,H-29,R-M,.6,'#dce4ec');text('Uso interno · Importi IVA esclusa · Avanzamenti gestionali, non SAL contabili',M,H-16,8,muted);text('Pagina '+(i+1)+' / '+pages.length,R,H-16,8,muted,false,'right');
+  const pid=objects.length,cid=pid+1; kids.push(pid+' 0 R');
+  const stream=cmds.join('\n')+'\n';
+  objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+cid+' 0 R >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'endstream');
+ });
+ objects[2]='<< /Type /Pages /Count '+pages.length+' /Kids ['+kids.join(' ')+'] >>';
+ let pdf='%PDF-1.4\n',offsets=[0];for(let i=1;i<objects.length;i++){offsets.push(pdf.length);pdf+=i+' 0 obj\n'+objects[i]+'\nendobj\n'}
+ const xref=pdf.length;pdf+='xref\n0 '+objects.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
+ return pdf;
+}
+function exportDashboardPDF(){
+ if(!requireCloud())return;
+ if(pendingWrites){toast('Attendi la conclusione del salvataggio prima di esportare il PDF.');return}
+ try{
+ const rows=filterSites(sites,'','all',dashSort),now=new Date(),pdf=dashboardPDF(rows,now);
+ const date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+ download('TEKNO_Dashboard_Cantieri_'+date+'.pdf',pdf,'application/pdf');toast('PDF dashboard generato.')
+ }catch(err){toast('Impossibile generare il PDF: '+err.message)}
+}
 function exportExcel(){
  if(!window.XLSX)return toast('Libreria Excel non disponibile.');
  let r=[['Codice','Cantiere','Referente','Metodo','Valore totale CME / preventivo (IVA escl.)','Importo contratto (IVA escl.)','Base calcolo voci','Avanzamento','Eseguito stimato su voci','Inizio','Fine stimata','Stato','Criticità','Ultimo aggiornamento']],d=[['Codice','Cantiere','Macrolavorazione','Importo','Peso macro','Avanzamento','Inizio','Fine stimata']],v=[['Codice','Cantiere','Macrolavorazione','Voce originale','Riferimento CME','Importo','Incidenza nella macro','Avanzamento voce','Eseguito stimato']],h=[['Codice','Cantiere','Data rilevazione','Avanzamento','Fine stimata','Note']];
  for(let s of sites){let t=stats(s);r.push([s.code,s.name,s.ref,s.mode,cmeTotal(s),s.contractAmount,t.total,t.p/100,t.value,s.start,s.end,status(s)[0],s.notes,s.updated]);for(let w of s.works){d.push([s.code,s.name,w.name,w.amount,w.weight/100,macroProgress(w,s.mode)/100,w.start,w.end]);let den=macroDen(w,s.mode);for(let x of w.items){let share=den?num(s.mode==='PESI'?x.weight:x.amount)/den:0;v.push([s.code,s.name,w.name,x.name,x.ref,x.amount,share,x.progress/100,s.mode==='CME'?x.amount*x.progress/100:(t.den?num(s.declared)*w.weight/t.den*share*x.progress/100:0)])}}for(let x of s.history)h.push([s.code,s.name,x.date,x.p/100,x.end,x.notes])}
  let wb=XLSX.utils.book_new();for(let [n,a,pc] of [['Riepilogo',r,[7]],['Macrolavorazioni',d,[4,5]],['Voci CME',v,[6,7]],['Storico',h,[3]]]){let ws=XLSX.utils.aoa_to_sheet(a);ws['!cols']=a[0].map((x,i)=>({wch:n==='Voci CME'&&i===3?70:i===1||i===2?36:20}));for(let i=1;i<a.length;i++)for(let j of pc){let c=ws[XLSX.utils.encode_cell({r:i,c:j})];if(c)c.z='0.0%'}ws['!autofilter']={ref:ws['!ref']};XLSX.utils.book_append_sheet(wb,ws,n)}XLSX.writeFile(wb,'Tekno_Monitoraggio_Cantieri.xlsx')
 }
-function backup(){if(!requireCloud())return;currentView='backup';active=null;nav('backup');if(!canEdit()){app.innerHTML=title('Report direzionale','Consultazione e stampa · sola lettura','<button onclick="home()">← Dashboard</button>')+'<div class="panel"><h2>Esportazioni</h2><p>Consulta o esporta una copia dei dati senza modificare il database.</p><div class="toolbar"><button class="primary" onclick="exportExcel()">Scarica Excel</button><button onclick="home();window.print()">Stampa dashboard / PDF</button></div></div>';return}app.innerHTML=title('Archivio e report','Esporta i dati o riunisci le rilevazioni dei colleghi.','<button onclick="home()">← Dashboard</button>')+'<div class="split"><div class="panel"><h2>Report direzionale</h2><p>Esporta tutti i cantieri, le lavorazioni e lo storico in Excel.</p><button class="primary" onclick="exportExcel()">Scarica Excel</button><button onclick="home();window.print()">Stampa dashboard / PDF</button></div><div class="panel"><h2>Backup e condivisione</h2><p>Esporta il backup JSON, invialo tramite canale aziendale autorizzato e importalo su un altro dispositivo. I cantieri con lo stesso codice o ID vengono saltati per evitare sovrascritture.</p><button onclick="exportJSON()">Esporta backup JSON</button><button onclick="$(\'restore\').click()">Importa backup</button><input id="restore" type="file" accept=".json" hidden onchange="restore(this.files[0])"></div></div><div class="notice">I dati sono conservati nel database Firebase condiviso. Il codice del sito è pubblico; nessun documento o cantiere viene scritto su GitHub. Evita computer condivisi o non autorizzati e conserva backup periodici in ambiente aziendale.</div>'+legacyArchiveCard()}
+function backup(){if(!requireCloud())return;currentView='backup';active=null;nav('backup');if(!canEdit()){app.innerHTML=title('Report direzionale','Consultazione e stampa · sola lettura','<button onclick="home()">← Dashboard</button>')+'<div class="panel"><h2>Esportazioni</h2><p>Consulta o esporta una copia dei dati senza modificare il database.</p><div class="toolbar"><button class="primary" onclick="exportExcel()">Scarica Excel</button><button onclick="exportDashboardPDF()">Scarica dashboard PDF</button></div></div>';return}app.innerHTML=title('Archivio e report','Esporta i dati o riunisci le rilevazioni dei colleghi.','<button onclick="home()">← Dashboard</button>')+'<div class="split"><div class="panel"><h2>Report direzionale</h2><p>Esporta tutti i cantieri, le lavorazioni e lo storico in Excel.</p><button class="primary" onclick="exportExcel()">Scarica Excel</button><button onclick="exportDashboardPDF()">Scarica dashboard PDF</button></div><div class="panel"><h2>Backup e condivisione</h2><p>Esporta il backup JSON, invialo tramite canale aziendale autorizzato e importalo su un altro dispositivo. I cantieri con lo stesso codice o ID vengono saltati per evitare sovrascritture.</p><button onclick="exportJSON()">Esporta backup JSON</button><button onclick="$(\'restore\').click()">Importa backup</button><input id="restore" type="file" accept=".json" hidden onchange="restore(this.files[0])"></div></div><div class="notice">I dati sono conservati nel database Firebase condiviso. Il codice del sito è pubblico; nessun documento o cantiere viene scritto su GitHub. Evita computer condivisi o non autorizzati e conserva backup periodici in ambiente aziendale.</div>'+legacyArchiveCard()}
 window.addEventListener('beforeunload',e=>{if(pendingWrites){e.preventDefault();e.returnValue=''}});
 let printState=[];
 window.addEventListener('beforeprint',()=>{printState=[...document.querySelectorAll('#works details.macro')].map(x=>[x,x.open]);printState.forEach(([x])=>x.open=true)});
