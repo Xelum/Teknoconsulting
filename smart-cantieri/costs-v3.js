@@ -1,7 +1,7 @@
 /* TEKNO Smart Cantieri V3.0 - Centro costi e andamento. */
 const TK_DEPOT='Strada Cassia Nord km 88.100, Viterbo, Italia';
 let costDate='',costPrograms=[],costAliases={},costDoc=null,costBusy=false,pdfLibrary=null;
-function resetCostSession(){costDate='';costPrograms=[];costAliases={};costDoc=null;costBusy=false}
+function resetCostSession(){costDate='';costPrograms=[];costAliases={};costDoc=null;costBusy=false;costHubDoc=null;costConfirmPast=false;costLookupBusy=false;costFuelCache.clear();costRouteCache.clear()}
 function cstr(v,max=300){return String(v??'').trim().slice(0,max)}
 function cnum(v,min=0,max=100000000){if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max)throw Error('Valore numerico non valido');return v}
 function cr(v){return Math.round((v+Number.EPSILON)*100)/100}
@@ -189,7 +189,7 @@ function renderProgressChart(){const el=$('siteChart');if(!el||!active)return;co
 
 
 // V3.3 — simplified intake, auditable day-specific fuel references, route suggestions.
-let costHubDoc=null,costConfirmPast=false,costFuelCache=new Map(),costRouteCache=new Map();
+let costHubDoc=null,costConfirmPast=false,costLookupBusy=false,costFuelCache=new Map(),costRouteCache=new Map();
 const FUEL_ARCHIVE='https://raw.githubusercontent.com/LucaDDDD/benzina-data/main/data/';
 const FUEL_SOURCE='Media nazionale gasolio self, calcolo TEKNO su archivio giornaliero MIMIT (benzina-data)';
 function costStorageKey(k){return 'tk.cost.v33.'+(cloudUser?.uid||'unknown')+'.'+k}
@@ -200,13 +200,13 @@ function costSaveAliases(){const old=JSON.parse(costLocal('aliases')||'{}');for(
 function costData(s){const d=costDataOriginal(s),r=s.costLedger?.settings?.route;if(r&&typeof r==='object')d.settings.route=r;return d}
 function costValidRoute(r){if(!r||typeof r!=='object')throw Error('Percorso mancante');return {km:cnum(r.km,0,5000),returnKm:cnum(r.returnKm,0,5000),address:cstr(r.address),origin:cstr(r.origin),destination:cstr(r.destination),source:'Geoapify / OpenStreetMap',at:cstr(r.at,60)}}
 function costValidRef(r,d){if(!r||r.day!==d||r.source!==FUEL_SOURCE)return null;return {day:d,gross:cnum(r.gross,.1,10),net:cnum(r.net,.08,10),source:FUEL_SOURCE,stations:cnum(r.stations,1,100000),at:cstr(r.at,60),vat:22}}
-function costFuelRows(s,d){const a=costDay(s,d);if(Array.isArray(a.autoFuel?.rows))return a.autoFuel.rows;return costFuelRowsOriginal(s,d)}
+function costFuelRows(s,d){const a=costDay(s,d);if(Array.isArray(a.autoFuel?.rows)){if(!a.labor)return a.autoFuel.rows;const used=new Set((a.assignments||[]).filter((x,i)=>a.labor.hours[i]>0).map(x=>x.plate));return a.autoFuel.rows.filter(x=>used.has(x.plate))}return costFuelRowsOriginal(s,d)}
 function costAutoRows(s,d,ref){
  const v=costData(s).settings,rows=costFuelRowsOriginal(s,d),dow=new Date(d+'T00:00:00Z').getUTCDay(),route=v.route;
  return rows.map(a=>({...a,km:a.review||v.km===null?null:a.weekly?(dow===1?v.km:dow===5?(route?.returnKm??v.km):0):v.km+(route?.returnKm??v.km),price:ref?.net??null}));
 }
 function costTotals(s,d){
- const t=costTotalsOriginal(s,d),a=costDay(s,d),rows=a.autoFuel?.rows;
+ const t=costTotalsOriginal(s,d),a=costDay(s,d),rows=Array.isArray(a.autoFuel?.rows)?costFuelRows(s,d):null;
  if(Array.isArray(rows)){
   t.unknown=rows.filter(x=>x.km===null||x.price===null).length;
   const hasActual=(a.expenses||[]).some(x=>x.status==='consuntivo'&&x.category==='Carburante');
@@ -221,7 +221,7 @@ function costTotals(s,d){
 }
 function costApply(s,op,by){
  if(op.type==='costRoute'||op.type==='costEnrich'){
-  const ledger=costData(s);if(op.route){const route=costValidRoute(op.route);ledger.settings={...ledger.settings,km:route.km,address:route.address,route}}
+  const ledger=costData(s);if(op.route&&ledger.settings.km===null){const route=costValidRoute(op.route);ledger.settings={...ledger.settings,km:route.km,address:route.address,route}}
   s.costLedger=ledger;
   if(op.type==='costEnrich'){
    const d=cdate(op.day),a=costDay(s,d);if(!a.program)throw Error('Nessun programma acquisito per questa data');
@@ -238,7 +238,7 @@ function costApply(s,op,by){
  if(previousRoute&&op.type==='costSettings'&&op.value.address===previousRoute.address&&op.value.km===previousRoute.km)s.costLedger.settings.route=previousRoute;
  if(op.type==='costProgram'){
   const d=op.day,a=costDay(s,d),ledger=s.costLedger;
-  if(op.route){const route=costValidRoute(op.route);ledger.settings={...ledger.settings,km:route.km,address:route.address,route}}
+  if(op.route&&ledger.settings.km===null){const route=costValidRoute(op.route);ledger.settings={...ledger.settings,km:route.km,address:route.address,route}}
   const ref=costValidRef(op.fuelRef,d);
   a.autoFuel={ref,rows:costAutoRows(s,d,ref),at:new Date().toISOString()};
   if(op.confirmPast===true&&d<=romeDate())a.labor={hours:a.assignments.map(x=>x.hours),extraHours:0,extraPeople:0,rate:ledger.settings.rate,at:new Date().toISOString(),by,source:'Conferma cumulativa programma'};
@@ -303,17 +303,18 @@ function openCost(id,d='',keep=false){
  const panels=[...app.querySelectorAll('.panel')];
  for(const p of panels){const k=p.querySelector('.eyebrow')?.textContent||'',type=k.startsWith('01 /')?'labor':k.startsWith('02 /')?'travel':k.startsWith('03 /')?'docs':'';if(!type)continue;
   const details=document.createElement('details');details.className='tk-detail panel';details.id='tkDetail'+type;const label=document.createElement('summary');label.textContent=type==='labor'?'Dettaglio manodopera':type==='travel'?'Dettaglio trasporti e carburante':'Dettaglio documenti di spesa';details.append(label);p.before(details);details.append(p);
-  if(type==='travel'&&canEdit()){const tools=document.createElement('div');tools.className='toolbar no-print';tools.innerHTML='<button class="primary" onclick="costEnrichCurrent()">Calcola distanza e diesel del giorno</button><button onclick="costConfigureRoute()">Configura percorso</button><a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a><small>© OpenStreetMap contributors</small>';p.prepend(tools)}
+  if(type==='travel'&&canEdit()){const tools=document.createElement('div');tools.className='toolbar no-print';tools.innerHTML='<button id="tkEnrichButton" class="primary" onclick="costEnrichCurrent()">Calcola distanza e diesel del giorno</button><button onclick="costConfigureRoute()">Configura percorso</button><a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a><small>© OpenStreetMap contributors</small>';p.prepend(tools)}
  }
 }
 function costReveal(k){const e=$('tkDetail'+k);if(e){e.open=true;e.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}}
 async function costEnrichCurrent(){
- if(!requireEditor()||!active||pendingWrites||costBusy)return;const id=active.id,d=costDate,g=cloudGeneration,s=active,v=costData(s).settings,a=costDay(s,d);let route=null,ref=a.autoFuel?.ref||null,errors=[];
+ if(!requireEditor()||!active||pendingWrites||costBusy||costLookupBusy)return;const id=active.id,d=costDate,g=cloudGeneration,s=active,v=costData(s).settings,a=costDay(s,d);let route=null,ref=a.autoFuel?.ref||null,errors=[];
  if(a.fuel)return toast('Viaggi già confermati manualmente: nessun valore sovrascritto');
+ costLookupBusy=true;const btn=$('tkEnrichButton');if(btn){btn.disabled=true;btn.textContent='Elaborazione in corso…'}
  try{if(v.km===null)route=await costLookupRoute(v.address||s.name)}catch(e){errors.push(e.message)}
  if(a.program&&!ref&&d<=romeDate())try{ref=await costDailyPrice(d)}catch(e){errors.push(e.message)}
- if(g!==cloudGeneration||!canEdit())return;
- try{if(a.program)await queueCloud(id,{type:'costEnrich',day:d,route,fuelRef:ref});else if(route)await queueCloud(id,{type:'costRoute',route});else errors.push('Nessun programma acquisito per la giornata');if(currentView==='cost'&&active?.id===id){openCost(id,d,true);costReveal('travel')}toast(errors.length?'Dati parziali: '+errors.join(' · '):'Dati di viaggio aggiornati')}catch(e){toast(e.message)}
+ if(g!==cloudGeneration||!canEdit()){costLookupBusy=false;return}
+ try{if(a.program)await queueCloud(id,{type:'costEnrich',day:d,route,fuelRef:ref});else if(route)await queueCloud(id,{type:'costRoute',route});else errors.push('Nessun programma acquisito per la giornata');if(currentView==='cost'&&active?.id===id){openCost(id,d,true);costReveal('travel')}toast(errors.length?'Dati parziali: '+errors.join(' · '):'Dati di viaggio aggiornati')}catch(e){toast(e.message)}finally{costLookupBusy=false;const btn=$('tkEnrichButton');if(btn){btn.disabled=false;btn.textContent='Calcola distanza e diesel del giorno'}}
 }
 function openCostRoutes(){if(!requireEditor())return;active=null;currentView='costRoutes';nav('');app.innerHTML=title('Trasporti e carburante','Calcola il percorso una sola volta per cantiere','<button onclick="openCostHub()">← Acquisizione</button><button onclick="costConfigureRoute()">Configura Geoapify</button>')+'<div class="panel"><p>Origine: '+E(TK_DEPOT)+'. Il percorso suggerito viene confermato la prima volta. Il gasolio è ricercato per data del programma; il costo resta una stima.</p><div class="tk-site-grid">'+sites.map(s=>{const v=costData(s).settings;return '<button class="tk-site-card" onclick="openCost(\''+E(s.id)+'\');costReveal(\'travel\')"><strong>'+E(s.name)+'</strong><span>'+(v.km===null?'Percorso da calcolare':timeNum(v.km)+' km andata')+'</span><small>Apri trasporti →</small></button>'}).join('')+'</div><p class="muted">Routing: Geoapify / © OpenStreetMap contributors. <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a></p></div>'}
 function renderCostImport(){
@@ -344,13 +345,14 @@ function extractCostExpense(doc){
  const dateHits=[...txt.matchAll(/(?:data\s+(?:documento|fattura|ordine|preventivo)|data)\s*:?\s*(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/gi)].map(m=>m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')).filter(d=>dateIndex(d)!==null);
  const dates=[...new Set(dateHits)],key=' '+ckey(txt)+' ';
  const hits=sites.filter(s=>[s.code,costData(s).settings.address,s.name].some(v=>ckey(v).length>=5&&key.includes(' '+ckey(v)+' ')));
- return {...a,supplier,date:dates.length===1?dates[0]:'',siteId:hits.length===1?hits[0].id:'',description:doc.file.replace(/\.pdf$/i,'')};
+ const categories=[['Carburante',/\b(?:gasolio|diesel|carburante)\b/i],['Noleggi',/\b(?:noleggio|locazione)\b/i],['Subappalti',/\b(?:subappalto|subappaltatore)\b/i],['Trasporti / pedaggi',/\b(?:pedaggio|trasporto merci)\b/i],['Materiali',/\b(?:materiali edili|cemento|malta|intonaco|calcestruzzo|laterizi)\b/i]].filter(x=>x[1].test(txt));
+ return {...a,supplier,date:dates.length===1?dates[0]:'',siteId:hits.length===1?hits[0].id:'',category:categories.length===1?categories[0][0]:'Altro',description:doc.file.replace(/\.pdf$/i,'')};
 }
 function openCostExpenseHub(){if(!requireEditor())return;active=null;currentView='costExpense';nav('');costHubDoc=null;renderCostExpenseHub()}
 function renderCostExpenseHub(){
  if(currentView!=='costExpense')return;const a=costHubDoc;
  app.innerHTML=title('Acquisisci documento di spesa','Un documento, un cantiere, una registrazione verificata','<button onclick="openCostHub()">← Acquisizione</button>')+'<div class="panel">'+costDropHTML('document')+'<p class="muted">PDF con testo selezionabile. Le scansioni e le fotografie richiedono ancora OCR. Il documento originale non viene archiviato.</p><p id="tkDocStatus" aria-live="polite">'+(costBusy?'Lettura in corso…':a?'Documento elaborato: verifica i campi suggeriti.':'')+'</p></div>'+
- '<div class="panel"><h2>Imputazione al cantiere</h2><form onsubmit="costCommitHubDoc(event)"><div class="fields"><div><label>Cantiere</label><select required id="tkDocSite"><option value="">Seleziona cantiere</option>'+sites.map(s=>'<option value="'+E(s.id)+'" '+(a?.siteId===s.id?'selected':'')+'>'+E(s.name)+'</option>').join('')+'</select></div>'+cfield('Data del documento / spesa','tkDocDate',a?.date||'','date','required')+cfield('Descrizione','tkDocDesc',a?.description||'','text','required')+cfield('Fornitore','tkDocSupplier',a?.supplier||'')+cfield('Numero documento','tkDocNumber',a?.number||'')+'<div><label>Tipologia</label><select id="tkDocKind">'+['Spesa manuale','Fattura','Bolla / DDT','Ordine','Preventivo','Scontrino'].map(k=>'<option '+(a?.kind===k?'selected':'')+'>'+k+'</option>').join('')+'</select></div><div><label>Stato</label><select id="tkDocState"><option value="consuntivo">Costo effettivo</option><option value="impegno" '+(['Ordine','Bolla / DDT'].includes(a?.kind)?'selected':'')+'>Impegno</option><option value="preventivo" '+(a?.kind==='Preventivo'?'selected':'')+'>Preventivo</option></select></div><div><label>Categoria</label><select id="tkDocCategory"><option>Altro</option><option>Materiali</option><option>Subappalti</option><option>Noleggi</option><option>Trasporti / pedaggi</option><option>Carburante</option></select></div>'+cfield('Imponibile IVA esclusa (€)','tkDocAmount',a?.amount??'','number','required min="0" step=".01"')+'</div><p class="muted">I campi non riconosciuti rimangono vuoti. Per collegare una fattura a un impegno già registrato usa il dettaglio del cantiere.</p><button class="primary" type="submit" '+(costBusy?'disabled':'')+'>Conferma e salva sul cantiere</button></form></div>';
+ '<div class="panel"><h2>Imputazione al cantiere</h2><form onsubmit="costCommitHubDoc(event)"><div class="fields"><div><label>Cantiere</label><select required id="tkDocSite"><option value="">Seleziona cantiere</option>'+sites.map(s=>'<option value="'+E(s.id)+'" '+(a?.siteId===s.id?'selected':'')+'>'+E(s.name)+'</option>').join('')+'</select></div>'+cfield('Data del documento / spesa','tkDocDate',a?.date||'','date','required')+cfield('Descrizione','tkDocDesc',a?.description||'','text','required')+cfield('Fornitore','tkDocSupplier',a?.supplier||'')+cfield('Numero documento','tkDocNumber',a?.number||'')+'<div><label>Tipologia</label><select id="tkDocKind">'+['Spesa manuale','Fattura','Bolla / DDT','Ordine','Preventivo','Scontrino'].map(k=>'<option '+(a?.kind===k?'selected':'')+'>'+k+'</option>').join('')+'</select></div><div><label>Stato</label><select id="tkDocState"><option value="consuntivo">Costo effettivo</option><option value="impegno" '+(['Ordine','Bolla / DDT'].includes(a?.kind)?'selected':'')+'>Impegno</option><option value="preventivo" '+(a?.kind==='Preventivo'?'selected':'')+'>Preventivo</option></select></div><div><label>Categoria</label><select id="tkDocCategory">'+['Altro','Materiali','Subappalti','Noleggi','Trasporti / pedaggi','Carburante'].map(k=>'<option '+(a?.category===k?'selected':'')+'>'+k+'</option>').join('')+'</select></div>'+cfield('Imponibile IVA esclusa (€)','tkDocAmount',a?.amount??'','number','required min="0" step=".01"')+'</div><p class="muted">I campi non riconosciuti rimangono vuoti. Per collegare una fattura a un impegno già registrato usa il dettaglio del cantiere.</p><button class="primary" type="submit" '+(costBusy?'disabled':'')+'>Conferma e salva sul cantiere</button></form></div>';
 }
 async function costLoadHubDoc(file){if(!requireEditor()||costBusy||!file)return;const g=cloudGeneration;costBusy=true;costHubDoc=null;renderCostExpenseHub();try{const a=extractCostExpense(await costReadPDF(file));if(g===cloudGeneration&&currentView==='costExpense')costHubDoc=a}catch(e){if(g===cloudGeneration)toast('Lettura non riuscita: '+e.message)}finally{if(g===cloudGeneration){costBusy=false;renderCostExpenseHub()}}}
 async function costCommitHubDoc(e){
@@ -360,4 +362,9 @@ async function costCommitHubDoc(e){
  if(expense.hash&&sites.some(s=>Object.values(costData(s).days).some(a=>(a.expenses||[]).some(x=>x.hash===expense.hash))))throw Error('PDF già presente in un centro costi');
  await queueCloud(id,{type:'costExpense',day:d,expense});sites=cloudRows.map(s=>normalizeSite(sanitize(s)));costHubDoc=null;openCost(id,d);toast('Documento contabilizzato nel cantiere selezionato')
  }catch(e){toast(e.message)}
+}
+
+async function costNewRoute(id){
+ const g=cloudGeneration,s=sites.find(x=>x.id===id);if(!s||!canEdit()||!costLocal('routeKey')||costData(s).settings.km!==null)return;
+ try{const route=await costLookupRoute(costData(s).settings.address||s.name);if(g===cloudGeneration&&canEdit())await queueCloud(id,{type:'costRoute',route})}catch(e){if(g===cloudGeneration)toast('Cantiere registrato. Percorso da verificare nel centro costi.')}
 }
