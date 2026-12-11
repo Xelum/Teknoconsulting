@@ -1,7 +1,7 @@
 /* TEKNO Smart Cantieri V3.0 - Centro costi e andamento. */
 const TK_DEPOT='Strada Cassia Nord km 88.100, Viterbo, Italia';
 let costDate='',costPrograms=[],costAliases={},costDoc=null,costBusy=false,pdfLibrary=null;
-function resetCostSession(){costDate='';costPrograms=[];costAliases={};costDoc=null;costBusy=false;costHubDoc=null;costConfirmPast=false;costLookupBusy=false;costFuelCache.clear();costRouteCache.clear();costFleet.clear();costFleetLoaded=false;costHubDocSite='';costSharedConfig=null}
+function resetCostSession(){costDate='';costPrograms=[];costAliases={};costDoc=null;costBusy=false;costHubDoc=null;costConfirmPast=false;costLookupBusy=false;costFuelCache.clear();costRouteCache.clear();costFleet.clear();costFleetLoaded=false;costHubDocSite='';costSharedConfig=null;costRouteIssues.clear()}
 function cstr(v,max=300){return String(v??'').trim().slice(0,max)}
 function cnum(v,min=0,max=100000000){if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max)throw Error('Valore numerico non valido');return v}
 function cr(v){return Math.round((v+Number.EPSILON)*100)/100}
@@ -15,7 +15,7 @@ function costDataOriginal(s){
 function costDay(s,d){return costData(s).days[d]||{assignments:[],expenses:[]}}
 function costFuelRowsOriginal(s,d){
  const v=costData(s).settings,rows=costDay(s,d).assignments||[],map=new Map();
- for(const x of rows){if(!x.plate)continue;const old=map.get(x.plate);map.set(x.plate,{plate:x.plate,vehicle:x.vehicle,review:!!x.review||!!old?.review,weekly:!!x.weekly||!!old?.weekly})}
+ for(const x of rows){if(!x.plate)continue;const old=map.get(x.plate);map.set(x.plate,{plate:x.plate,vehicle:x.vehicle,review:!!x.review||!!old?.review,shareCount:Math.max(x.shareCount||0,old?.shareCount||0)||null,weekly:!!x.weekly||!!old?.weekly})}
  return [...map.values()].map(x=>({...x,km:x.review||v.km===null?null:v.km*(x.weekly?([1,5].includes(new Date(d+'T00:00:00Z').getUTCDay())?1:0):2),cons:v.cons,price:v.price}));
 }
 function costTotalsOriginal(s,d){
@@ -40,7 +40,7 @@ function costApplyOriginal(s,op,by){
   if(op.type==='costProgram'){
    if(x.program||x.labor||x.fuel)throw Error('Programma o consuntivo già presente: '+d+' / '+s.name);
    if(!Array.isArray(op.assignments)||!op.assignments.length||op.assignments.length>200)throw Error('Assegnazioni non valide');
-   x.assignments=op.assignments.map(a=>({name:cstr(a.name,100),hours:cnum(a.hours,0,24),vehicle:cstr(a.vehicle,100),plate:cplate(a.plate),review:!!a.review,weekly:!!a.weekly,shared:!!a.shared,sourceSite:cstr(a.sourceSite,150)}));
+   x.assignments=op.assignments.map(a=>({name:cstr(a.name,100),hours:cnum(a.hours,0,24),vehicle:cstr(a.vehicle,100),plate:cplate(a.plate),review:!!a.review,shareCount:Number.isInteger(a.shareCount)&&a.shareCount>=1&&a.shareCount<=400?a.shareCount:null,weekly:!!a.weekly,shared:!!a.shared,sourceSite:cstr(a.sourceSite,150)}));
    if(x.assignments.some(a=>!a.name))throw Error('Dipendente mancante');x.program={file:cstr(op.file,250),hash:cstr(op.hash,128),at,by};
   }else if(op.type==='costLabor'){
    cdate(d,true);if(!Array.isArray(op.hours)||op.hours.length!==x.assignments.length)throw Error('Il programma è cambiato: riapri la scheda');
@@ -75,7 +75,7 @@ function costStep(n){costChangeDate(indexDate(dateIndex(costDate)+n))}
 function costRouteUrl(s){return 'https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(TK_DEPOT)+'&destination='+encodeURIComponent(costData(s).settings.address||s.name)+'&travelmode=driving'}
 function costSaveSettings(e){e.preventDefault();try{costSave({type:'costSettings',value:{address:cinput('cAddress'),km:cinput('cKm')===''?null:cval('cKm'),rate:cval('cRate'),price:cval('cPrice'),cons:cval('cCons')}})}catch(e){toast(e.message)}}
 function costSaveLabor(e){e.preventDefault();try{costSave({type:'costLabor',day:costDate,hours:(costDay(active,costDate).assignments||[]).map((a,i)=>cval('ch'+i)),extraHours:cval('cExtraHours'),extraPeople:cval('cExtraPeople'),rate:cval('cLaborRate')})}catch(e){toast(e.message)}}
-function costFuelRow(x){return '<tr data-fuel="1"><td><input class="cf-plate" aria-label="Targa" required value="'+E(x.plate||'')+'"></td><td><input class="cf-vehicle" aria-label="Mezzo" value="'+E(x.vehicle||'')+'">'+(x.consSource?'<div class="muted">'+E(x.consSource)+'</div><button type="button" class="small" onclick="costSetVehicleProfile(\''+E(cplate(x.plate))+'\')">Profilo consumo</button>':'')+(x.review?'<div class="muted">Viaggio condiviso: verifica quota km</div>':x.weekly?'<div class="muted">Trasferta settimanale</div>':'')+'</td><td><input class="cf-km" aria-label="Km" type="number" min="0" max="10000" step=".1" required value="'+E(x.km??'')+'" placeholder="Da verificare"></td><td><input class="cf-cons" aria-label="Litri per 100 km" type="number" min="0" max="100" step=".1" required value="'+E(x.cons??'')+'"></td><td><input class="cf-price" aria-label="Euro per litro netto IVA" type="number" min="0" max="10" step=".001" required value="'+E(x.price??'')+'">'+(Number.isFinite(x.priceGross)?'<div class="muted">Alla pompa: '+x.priceGross.toFixed(3)+' €/l</div>':'')+'</td><td><button class="small danger" type="button" onclick="this.closest(\'tr\').remove()">Rimuovi</button></td></tr>'}
+function costFuelRow(x){return '<tr data-fuel="1"><td><input class="cf-plate" aria-label="Targa" required value="'+E(x.plate||'')+'"></td><td><input class="cf-vehicle" aria-label="Mezzo" value="'+E(x.vehicle||'')+'">'+(x.consSource?'<div class="muted">'+E(x.consSource)+'</div><button type="button" class="small" onclick="costSetVehicleProfile(\''+E(cplate(x.plate))+'\')">Profilo consumo</button>':'')+(x.shareCount>1?'<div class="muted">Quota automatica '+(100/x.shareCount).toLocaleString('it-IT',{maximumFractionDigits:2})+'% · '+x.shareCount+' cantieri</div>':x.review?'<div class="muted">Mezzo condiviso: quota da verificare</div>':x.weekly?'<div class="muted">Trasferta settimanale</div>':'')+'</td><td><input class="cf-km" aria-label="Km" type="number" min="0" max="10000" step=".1" required value="'+E(x.km??'')+'" placeholder="Da verificare"></td><td><input class="cf-cons" aria-label="Litri per 100 km" type="number" min="0" max="100" step=".1" required value="'+E(x.cons??'')+'"></td><td><input class="cf-price" aria-label="Euro per litro netto IVA" type="number" min="0" max="10" step=".001" required value="'+E(x.price??'')+'">'+(Number.isFinite(x.priceGross)?'<div class="muted">Alla pompa: '+x.priceGross.toFixed(3)+' €/l</div>':'')+'</td><td><button class="small danger" type="button" onclick="this.closest(\'tr\').remove()">Rimuovi</button></td></tr>'}
 function costAddVehicle(){if(!canEdit()||!active)return;const v=costDay(active,costDate).autoFuel?.ref;$('cFuelBody').insertAdjacentHTML('beforeend',costFuelRow({cons:null,price:v?.net??null,km:null}))}
 function costSaveFuel(e){e.preventDefault();try{const rows=[...$('cFuelBody').querySelectorAll('tr[data-fuel]')].map(tr=>({plate:tr.querySelector('.cf-plate').value,vehicle:tr.querySelector('.cf-vehicle').value,km:Number(tr.querySelector('.cf-km').value),cons:Number(tr.querySelector('.cf-cons').value),price:Number(tr.querySelector('.cf-price').value)}));costSave({type:'costFuel',day:costDate,rows})}catch(e){toast(e.message)}}
 function costSaveExpense(e){e.preventDefault();try{const kind=cinput('ceKind'),status=cinput('ceStatus');if(kind==='Ordine'&&status==='consuntivo'&&!confirm('Confermi che il costo è effettivamente sostenuto?'))return;costSave({type:'costExpense',day:costDate,expense:{id:uid(),description:cinput('ceDesc'),supplier:cinput('ceSupplier'),number:cinput('ceNumber'),kind,category:cinput('ceCategory'),status,amount:cval('ceAmount'),replaces:cinput('ceReplace'),file:costDoc?.file||'',hash:costDoc?.hash||''}})}catch(e){toast(e.message)}}
@@ -96,7 +96,7 @@ function openCostDetailed(id,d='',keep=false){
  '<div class="panel cost-day-nav"><div><div class="eyebrow">Scheda giornaliera</div><h2>'+day(costDate)+'</h2><p class="muted">'+(past?(x.program?'Programma acquisito':'Nessun programma acquisito'):'Giornata futura · solo previsioni')+'</p></div><div class="toolbar no-print"><button onclick="costStep(-1)">←</button><input aria-label="Seleziona giornata" type="date" value="'+costDate+'" onchange="costChangeDate(this.value)"><button onclick="costStep(1)">→</button><button onclick="costChangeDate(romeDate())">Oggi</button>'+(editable?'<button class="primary" onclick="openCostImport()">Importa programmi PDF</button>':'')+'</div><div><div class="eyebrow">Costi registrati del giorno</div><strong class="cost-hero">'+money(t.total)+'</strong></div></div>'+
  '<div class="panel"><div class="row"><div><div class="eyebrow">01 / Manodopera</div><h2>Operai e ore</h2></div><strong class="cost-hero">'+money(labor?t.labor:t.plannedLabor)+'</strong></div><p class="muted">'+rows.length+' assegnazioni · '+timeNum(t.hours)+' ore da programma · '+(labor?'Consuntivo confermato':'Costo previsto, da confermare')+(x.program?' · '+E(x.program.file):'')+'</p>'+
  (editable&&past?'<form class="cost-form" onsubmit="costSaveLabor(event)"><div class="tablewrap"><table><thead><tr><th>Dipendente</th><th>Mezzo</th><th>Ore da programma</th><th>Ore confermate</th></tr></thead><tbody>'+rows.map((a,i)=>'<tr><td>'+E(a.name)+(a.shared?'<div class="muted">Ore ripartite: '+E(a.sourceSite)+'</div>':'')+'</td><td>'+E(a.vehicle)+'</td><td>'+timeNum(a.hours)+'</td><td><input id="ch'+i+'" type="number" min="0" max="24" step=".01" required value="'+E(labor?.hours[i]??a.hours)+'"></td></tr>').join('')+'</tbody></table></div><div class="fields">'+cfield('Operai extra (numero)','cExtraPeople',labor?.extraPeople??0,'number','min="0" max="100" step="1" required')+cfield('Ore extra totali','cExtraHours',labor?.extraHours??0,'number','min="0" step=".25" required')+cfield('Costo orario €/h','cLaborRate',labor?.rate??v.rate,'number','min="0" step=".01" required')+'</div><button class="primary" type="submit">Conferma manodopera effettiva</button></form>':'<div class="tablewrap"><table><thead><tr><th>Dipendente</th><th>Mezzo</th><th>Ore '+(labor?'confermate':'previste')+'</th></tr></thead><tbody>'+rows.map((a,i)=>'<tr><td>'+E(a.name)+'</td><td>'+E(a.vehicle)+'</td><td>'+timeNum(labor?.hours[i]??a.hours)+'</td></tr>').join('')+'</tbody></table></div>'+(labor?'<p>Ore extra: '+timeNum(labor.extraHours)+' · '+labor.extraPeople+' operai extra</p>':''))+'</div>'+
- '<div class="panel"><div class="row"><div><div class="eyebrow">02 / Mezzi e carburante</div><h2>Distanze e diesel</h2></div><strong class="cost-hero">'+money((x.expenses||[]).some(e=>e.status==='consuntivo'&&e.category==='Carburante')?t.fuel:x.fuel?t.model:t.plannedFuel)+'</strong></div><p class="muted">Una targa = un veicolo. Viaggi standard A/R, trasferte settimanali solo lunedì/venerdì. '+t.noPlate+' assegnazioni senza targa · '+t.unknown+' mezzi con distanza, consumo o prezzo da verificare.</p>'+
+ '<div class="panel"><div class="row"><div><div class="eyebrow">02 / Mezzi e carburante</div><h2>Distanze e diesel</h2></div><strong class="cost-hero">'+((!x.fuel&&t.unknown&&!t.fuel&&!t.plannedFuel)?'Da completare':money((x.expenses||[]).some(e=>e.status==='consuntivo'&&e.category==='Carburante')?t.fuel:x.fuel?t.model:t.plannedFuel))+'</strong></div><p class="muted">Una targa = un veicolo. Per mezzi condivisi, quota uguale della distanza teorica di ciascun cantiere; non è il percorso reale tra cantieri. Trasferte settimanali lunedì/venerdì. '+t.noPlate+' assegnazioni senza targa · '+t.unknown+' mezzi con distanza, consumo o prezzo da verificare.</p>'+
  (editable&&past?'<form class="cost-form" onsubmit="costSaveFuel(event)"><div class="tablewrap"><table><thead><tr><th>Targa</th><th>Mezzo</th><th>Km imputati</th><th>l/100 km</th><th>€/l netto IVA</th><th></th></tr></thead><tbody id="cFuelBody">'+fr.map(costFuelRow).join('')+'</tbody></table></div><div class="toolbar"><button type="button" onclick="costAddVehicle()">+ Aggiungi mezzo</button><button class="primary" type="submit">Conferma viaggi e stima diesel</button></div></form>':'<div class="tablewrap"><table><thead><tr><th>Targa</th><th>Mezzo</th><th>Km</th><th>Costo stimato</th></tr></thead><tbody>'+fr.map(a=>'<tr><td>'+E(a.plate)+'</td><td>'+E(a.vehicle)+'</td><td>'+timeNum(a.km)+'</td><td>'+(a.km===null||a.price===null||a.cons===null?'Da verificare':money(a.km*a.cons*a.price/100))+'</td></tr>').join('')+'</tbody></table></div>')+
  '<p class="muted">I viaggi confermati restano stime di consumo. Le spese effettive di categoria Carburante sostituiscono la stima del giorno nel totale, evitando il doppio conteggio.</p></div>'+
  '<div class="panel"><div class="row"><div><div class="eyebrow">03 / Documenti e altre spese</div><h2>Materiali, ordini e forniture</h2></div><strong class="cost-hero">'+money(t.other)+'</strong></div><div class="tablewrap"><table><thead><tr><th>Documento / descrizione</th><th>Categoria</th><th>Stato</th><th>Imponibile</th>'+(editable?'<th class="no-print"></th>':'')+'</tr></thead><tbody>'+(x.expenses||[]).map(a=>'<tr><td><strong>'+E(a.description)+'</strong><div class="muted">'+E([a.supplier,a.kind,a.number,a.file].filter(Boolean).join(' · '))+'</div></td><td>'+E(a.category)+'</td><td>'+E(a.status)+'</td><td>'+money(a.amount)+'</td>'+(editable?'<td class="no-print"><button class="small danger" onclick="costDeleteExpense(\''+E(a.id)+'\')">Rimuovi</button></td>':'')+'</tr>').join('')+'</tbody></table></div>'+(editable?costExpenseForm(s):'')+'</div>'+
@@ -138,14 +138,14 @@ function costMatch(alias,all=sites){const key=ckey(alias);if(!key)return '';cons
 function costProgramPlan(programs,mapping,all=sites){
  const plans=[],excluded=[],dates=new Set();
  for(const p of programs){if(dates.has(p.day))throw Error('Due programmi per la stessa data');dates.add(p.day);const buckets=new Map(),plates=new Map(),used=new Set();
-  for(const a of p.assignments){const key=ckey(a.name);if(used.has(key))throw Error('Nominativo ripetuto in '+p.day+': '+a.name+'. Verifica il programma.');used.add(key);if(a.plate){const set=plates.get(a.plate)||new Set();cparts(a.site).forEach(k=>set.add(mapping[ckey(k)]||'alias:'+ckey(k)));plates.set(a.plate,set)}}
+  for(const a of p.assignments){const key=ckey(a.name);if(used.has(key))throw Error('Nominativo ripetuto in '+p.day+': '+a.name+'. Verifica il programma.');used.add(key);if(a.plate){const set=plates.get(a.plate)||new Set();cparts(a.site).forEach(k=>set.add(mapping[ckey(k)]&&mapping[ckey(k)]!=='skip'?mapping[ckey(k)]:'alias:'+ckey(k)));plates.set(a.plate,set)}}
   for(const a of p.assignments){const ids=cparts(a.site).map(k=>mapping[ckey(k)]||'');if(!ids.length||ids.some(id=>!id)){excluded.push({day:p.day,name:a.name,site:a.site,hours:a.hours,reason:'Non associato'});continue}
    const allocated=new Map();ids.forEach(id=>allocated.set(id,(allocated.get(id)||0)+1));
    // Assign fractional hundredths without inflating total hours.
    let allocatedHours=0;const pairs=[...allocated];
    pairs.forEach(([id,count],i)=>{const hours=i===pairs.length-1?cr(a.hours-allocatedHours):cr(a.hours*count/ids.length);allocatedHours+=hours;
     if(id==='skip'){excluded.push({day:p.day,name:a.name,site:a.site,hours,reason:'Escluso'});return}if(!all.some(s=>s.id===id))throw Error('Cantiere non disponibile');
-    const list=buckets.get(id)||[];list.push({name:a.name,hours,vehicle:a.vehicle,plate:a.plate,weekly:a.weekly,shared:ids.length>1,review:ids.length>1||!!(a.plate&&plates.get(a.plate)?.size>1),sourceSite:a.site});buckets.set(id,list)
+    const list=buckets.get(id)||[];list.push({name:a.name,hours,vehicle:a.vehicle,plate:a.plate,weekly:a.weekly,shared:ids.length>1,review:!!(a.plate&&plates.get(a.plate)?.size>1),shareCount:a.plate?plates.get(a.plate)?.size||1:1,sourceSite:a.site});buckets.set(id,list)
    })
   }
   for(const [id,assignments] of buckets)plans.push({id,day:p.day,file:p.file,hash:p.hash,assignments});
@@ -237,12 +237,13 @@ function costSetVehicleProfile(plate){
  const source=prompt('Fonte del dato (es. certificato di conformità, scheda costruttore con versione motore, oppure misurazione pieno-pieno).');if(!source?.trim())return toast('Serve indicare la fonte');
  costLocalSet('consumption:'+cplate(plate),JSON.stringify({cons,source:source.trim().slice(0,180)}));toast('Profilo memorizzato. Ricalcola i trasporti per applicarlo alle giornate non confermate.');
 }
-function costAutoRows(s,d,ref,profiles){
+function costAutoRows(s,d,ref,profiles,legacyShares={}){
  const v=costData(s).settings,rows=costFuelRowsOriginal(s,d),dow=new Date(d+'T00:00:00Z').getUTCDay(),route=v.route;
  return rows.map(a=>{const p=profiles?.[a.plate]||{vehicle:a.vehicle,cons:null,consSource:'Profilo mezzo non acquisito',fuel:'non verificato'};
- return {...a,vehicle:cstr(p.vehicle||a.vehicle,100),fuel:cstr(p.fuel,60),cons:typeof p.cons==='number'&&Number.isFinite(p.cons)&&p.cons>0&&p.cons<=100?p.cons:null,consSource:cstr(p.consSource,250),nonDiesel:p.nonDiesel===true,km:a.review||v.km===null?null:a.weekly?(dow===1?v.km:dow===5?(route?.returnKm??v.km):0):v.km+(route?.returnKm??v.km),price:p.nonDiesel?null:ref?.net??null,priceGross:p.nonDiesel?null:ref?.gross??null};
+ const count=a.shareCount||legacyShares[a.plate]||(a.review?null:1);const full=v.km===null?null:a.weekly?(dow===1?v.km:dow===5?(route?.returnKm??v.km):0):v.km+(route?.returnKm??v.km);return {...a,shareCount:count,vehicle:cstr(p.vehicle||a.vehicle,100),fuel:cstr(p.fuel,60),cons:typeof p.cons==='number'&&Number.isFinite(p.cons)&&p.cons>0&&p.cons<=100?p.cons:null,consSource:cstr(p.consSource,250),nonDiesel:p.nonDiesel===true,km:full===null||!count?null:cr(full/count),price:p.nonDiesel?null:ref?.net??null,priceGross:p.nonDiesel?null:ref?.gross??null};
  });
 }
+function costLegacyShares(d,assignments){const out={};for(const a of assignments||[]){if(!a.plate||!a.review||a.shareCount)continue;const count=sites.filter(s=>(costDay(s,d).assignments||[]).some(x=>x.plate===a.plate)).length;if(count>1)out[a.plate]=count}return out}
 function costProfiles(s,assignments){const v=costData(s).settings,out={};for(const a of assignments||[]){const plate=cplate(a.plate);if(plate)out[plate]=costVehicleProfile(a,v)}return out}
 function costTotals(s,d){
  const t=costTotalsOriginal(s,d),a=costDay(s,d),rows=a.program&&!a.fuel?costFuelRows(s,d):null;
@@ -266,7 +267,7 @@ function costApply(s,op,by){
    const d=cdate(op.day),a=costDay(s,d);if(!a.program)throw Error('Nessun programma acquisito per questa data');
    if(a.fuel)throw Error('Viaggi già confermati manualmente: nessun valore sovrascritto');
    const ref=costValidRef(op.fuelRef,d)||costValidRef(a.autoFuel?.ref,d)||null;
-   ledger.days[d]={...a,autoFuel:{ref,rows:costAutoRows(s,d,ref,op.profiles||Object.fromEntries((a.autoFuel?.rows||[]).map(x=>[x.plate,x]))),at:new Date().toISOString()}};
+   ledger.days[d]={...a,autoFuel:{ref,rows:costAutoRows(s,d,ref,op.profiles||Object.fromEntries((a.autoFuel?.rows||[]).map(x=>[x.plate,x])),op.legacyShares),at:new Date().toISOString()}};
   }
   if(JSON.stringify(s).length*3>850000)throw Error('Archivio vicino al limite prudenziale');
   return s;
@@ -286,7 +287,7 @@ function costApply(s,op,by){
  }
  return s;
 }
-async function costFetchJSON(url){const res=await fetch(url,{signal:AbortSignal.timeout(18000),credentials:'omit'});if(!res.ok)throw Error('Servizio non disponibile ('+res.status+')');return res.json()}
+async function costFetchJSON(url){const res=await fetch(url,{signal:AbortSignal.timeout(18000),credentials:'omit'});if(!res.ok)throw Error(res.status===401||res.status===403?'Geoapify: chiave o dominio non autorizzato ('+res.status+')':res.status===429?'Geoapify: limite richieste raggiunto':'Servizio non disponibile ('+res.status+')');return res.json()}
 async function costGeocode(address,key){
  const url='https://api.geoapify.com/v1/geocode/search?'+new URLSearchParams({text:address,filter:'countrycode:it',limit:'3',format:'geojson',apiKey:key});
  const data=await costFetchJSON(url),p=data.features?.[0]?.properties;
@@ -297,18 +298,18 @@ async function costGeocode(address,key){
 async function costLookupRoute(address){
  const key=await costSharedKey();
  const cacheKey=address.trim().toLowerCase();if(costRouteCache.has(cacheKey))return costRouteCache.get(cacheKey);
- const depot=await costGeocode(TK_DEPOT,key),dest=await costGeocode(address,key);
+ let depot,dest;try{depot=await costGeocode(TK_DEPOT,key)}catch(e){throw Error('Capannone Viterbo: '+e.message)}try{dest=await costGeocode(address,key)}catch(e){throw Error('Destinazione '+address+': '+e.message)}
  const leg=async(a,b)=>{const u='https://api.geoapify.com/v1/routing?'+new URLSearchParams({waypoints:a.lat+','+a.lon+'|'+b.lat+','+b.lon,mode:'drive',units:'metric',apiKey:key});const x=await costFetchJSON(u),p=x.features?.[0]?.properties;if(!p||!Number.isFinite(p.distance)||p.distance<0)throw Error('Percorso non disponibile');return cr(p.distance/1000)};
  const route={km:await leg(depot,dest),returnKm:await leg(dest,depot),address,origin:depot.formatted,destination:dest.formatted,source:'Geoapify / OpenStreetMap',at:new Date().toISOString()};
  // Validated geocoding results are applied automatically.
  costRouteCache.set(cacheKey,route);return route;
 }
-let costSharedConfig=null;
+let costSharedConfig=null;const costRouteIssues=new Map();
 async function costSharedKey(){
  const g=cloudGeneration;if(costSharedConfig?.generation===g)return costSharedConfig.key;
  const key=await window.TKCloud.readRoutingKey();
  if(g!==cloudGeneration||!canEdit())throw Error('Sessione cambiata');
- if(typeof key!=='string'||!/^[a-zA-Z0-9_-]{10,100}$/.test(key))throw Error('Configurazione aziendale Geoapify non disponibile: contatta il responsabile');
+ if(typeof key!=='string'||!/^[a-zA-Z0-9_-]{10,100}$/.test(key))throw Error('Configurazione Geoapify mancante in Firebase (smart_cantieri_config / routing)');
  costSharedConfig={generation:g,key};return key;
 }
 function costConfigureRoute(){toast('Geoapify è configurato centralmente dal responsabile del portale. Non occorre inserire chiavi.')}
@@ -340,7 +341,7 @@ function costDropHTML(kind){
 }
 function costDrop(e,kind){e.preventDefault();e.currentTarget.classList.remove('dragging');if(!canEdit()||costBusy)return;const files=[...e.dataTransfer.files].filter(x=>/\.pdf$/i.test(x.name)||x.type==='application/pdf');if(!files.length)return toast('Seleziona un PDF');if(kind==='program')loadCostPrograms(files);else costLoadHubDoc(files[0],currentView==='cost'?active?.id||'':'')}
 function costHubCards(){return '<div class="tk-workflow"><button class="tk-flow-card labor" onclick="openCostImport()"><span class="tk-flow-icon">01</span><strong>Programmi giornalieri</strong><small>Trascina uno o più PDF · operai, ore e mezzi</small><span class="tk-flow-link">Acquisisci programmi →</span></button><button class="tk-flow-card travel" onclick="openCostRoutes()"><span class="tk-flow-icon">02</span><strong>Trasporti e carburante</strong><small>Km stradali · gasolio del giorno · costo per mezzo</small><span class="tk-flow-link">Calcola e verifica →</span></button><div class="tk-flow-card docs tk-doc-direct"><span class="tk-flow-icon">03</span><strong>Documenti, materiali e spese</strong><small>Fatture, ordini e bolle · riconoscimento e imputazione</small>'+costDropHTML('document')+'<button onclick="openCostExpenseHub()">Inserimento manuale →</button></div></div>'}
-function openCostHub(){if(!requireEditor())return;active=null;currentView='costHub';nav('');app.innerHTML=title('Centro costi · Acquisizione','Carica i documenti una sola volta, distribuisci i dati ai cantieri','<button onclick="home()">← Dashboard</button>')+costHubCards()+'<div class="panel"><div class="row"><div><h2>Centri costi dei cantieri</h2><p class="muted">I nuovi programmi vengono elaborati automaticamente. Usa il pulsante solo per completare o ricalcolare i programmi già acquisiti.</p></div><button class="primary" onclick="costRefreshAllTravel()">Calcola distanza e diesel</button></div><div class="tk-site-grid">'+sites.map(s=>'<button class="tk-site-card" onclick="openCost(\''+E(s.id)+'\')"><strong>'+E(s.name)+'</strong><span>'+money(costSummary(s).total)+' · registrati</span><span>'+money(costSummary(s).pendingLabor+costSummary(s).pendingFuel)+' · da confermare</span><small>Apri centro costi →</small></button>').join('')+'</div></div>'}
+function openCostHub(){if(!requireEditor())return;active=null;currentView='costHub';nav('');app.innerHTML=title('Centro costi · Acquisizione','Carica i documenti una sola volta, distribuisci i dati ai cantieri','<button onclick="home()">← Dashboard</button>')+costHubCards()+costResetPanel()+'<div class="panel"><div class="row"><div><h2>Centri costi dei cantieri</h2><p class="muted">I nuovi programmi vengono elaborati automaticamente. Usa il pulsante solo per completare o ricalcolare i programmi già acquisiti.</p></div><button class="primary" onclick="costRefreshAllTravel()">Calcola distanza e diesel</button></div><div class="tk-site-grid">'+sites.map(s=>'<button class="tk-site-card" onclick="openCost(\''+E(s.id)+'\')"><strong>'+E(s.name)+'</strong><span>'+money(costSummary(s).total)+' · registrati</span><span>'+money(costSummary(s).pendingLabor+costSummary(s).pendingFuel)+' · da confermare</span><small>Apri centro costi →</small></button>').join('')+'</div></div>'}
 function openCost(id,d='',keep=false){
  openCostDetailed(id,d,keep);if(currentView!=='cost'||!active)return;
  const s=active,x=costDay(s,costDate),t=costTotals(s,costDate),v=costData(s).settings,ref=x.autoFuel?.ref;
@@ -352,7 +353,7 @@ function openCost(id,d='',keep=false){
  const panels=[...app.querySelectorAll('.panel')];
  for(const p of panels){const k=p.querySelector('.eyebrow')?.textContent||'',type=k.startsWith('01 /')?'labor':k.startsWith('02 /')?'travel':k.startsWith('03 /')?'docs':'';if(!type)continue;
   const details=document.createElement('details');details.className='tk-detail panel';details.id='tkDetail'+type;const label=document.createElement('summary');label.textContent=type==='labor'?'Dettaglio manodopera':type==='travel'?'Dettaglio trasporti e carburante':'Dettaglio documenti di spesa';details.append(label);p.before(details);details.append(p);
-  if(type==='travel'&&canEdit()){const tools=document.createElement('div');tools.className='toolbar no-print';tools.innerHTML='<button id="tkEnrichButton" class="primary" onclick="costRefreshAllTravel(active.id)">Calcola distanza e diesel</button><small>Geoapify / © OpenStreetMap contributors</small>'+ (v.route?'<div class="muted" style="flex-basis:100%">Percorso automatico: '+E(v.route.origin)+' → '+E(v.route.destination)+' · '+timeNum(v.route.km)+' km andata / '+timeNum(v.route.returnKm)+' km ritorno</div>':'')+'';p.prepend(tools)}
+  if(type==='travel'&&canEdit()){const tools=document.createElement('div');tools.className='toolbar no-print';tools.innerHTML='<button id="tkEnrichButton" class="primary" onclick="costRefreshAllTravel(active.id)">Calcola distanza e diesel</button><small>Geoapify / © OpenStreetMap contributors</small>'+ (v.route?'<div class="muted" style="flex-basis:100%">Percorso automatico: '+E(v.route.origin)+' → '+E(v.route.destination)+' · '+timeNum(v.route.km)+' km andata / '+timeNum(v.route.returnKm)+' km ritorno</div>':'')+'';if(v.km===null){const notice=document.createElement('div');notice.className='cost-route-notice';notice.style.flexBasis='100%';notice.innerHTML='<strong>Percorso da completare</strong><p>'+E(costRouteIssues.get(s.id)||'Premi Calcola distanza e diesel per verificare la configurazione aziendale e gli indirizzi.')+'</p>';tools.append(notice)}p.prepend(tools)}
  }
 }
 function costReveal(k){const e=$('tkDetail'+k);if(e){e.open=true;e.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}}
@@ -379,8 +380,8 @@ async function commitCostPrograms(){
  const errors=[],routes=new Map(),refs=new Map();
  try{
   try{await costLoadFleet()}catch(e){errors.push('Anagrafica TK non disponibile: '+e.message)}
-  let routingReady=true;if(p.plans.some(a=>costData(sites.find(s=>s.id===a.id)).settings.km===null))try{await costSharedKey()}catch(e){routingReady=false;errors.push(e.message)}
-  for(const id of new Set(p.plans.map(x=>x.id))){const s=sites.find(x=>x.id===id),v=costData(s).settings;if(v.km===null&&routingReady)try{routes.set(id,await costLookupRoute(v.address||s.name))}catch(e){errors.push(s.name+': '+e.message)}}
+  let routingReady=true;if(p.plans.some(a=>costData(sites.find(s=>s.id===a.id)).settings.km===null))try{await costSharedKey()}catch(e){routingReady=false;errors.push(e.message);for(const id of new Set(p.plans.map(x=>x.id)))costRouteIssues.set(id,e.message)}
+  for(const id of new Set(p.plans.map(x=>x.id))){const s=sites.find(x=>x.id===id),v=costData(s).settings;if(v.km===null&&routingReady)try{routes.set(id,await costLookupRoute(v.address||s.name));costRouteIssues.delete(id)}catch(e){costRouteIssues.set(id,e.message);errors.push(s.name+': '+e.message)}}
   for(const d of new Set(p.plans.map(x=>x.day))){if(d<=romeDate())try{refs.set(d,await costDailyPrice(d))}catch(e){errors.push(day(d)+': '+e.message)}}
   if(g!==cloudGeneration||!canEdit())return;
   const plans=p.plans.map(a=>({...a,route:routes.get(a.id)||null,fuelRef:refs.get(a.day)||null,profiles:costProfiles(sites.find(s=>s.id===a.id),a.assignments),confirmPast}));
@@ -428,13 +429,13 @@ async function costRefreshAllTravel(siteId=''){
  const valid=()=>generation===cloudGeneration&&simulation===costDemo&&cloudReady&&canEdit();
  try{
   try{await costLoadFleet()}catch(e){errors.push('Anagrafica TK: '+e.message)}
-  let routingReady=true;if(ids.some(id=>{const s=sites.find(x=>x.id===id);return s&&costData(s).settings.km===null}))try{await costSharedKey()}catch(e){routingReady=false;errors.push(e.message)}
+  let routingReady=true;if(ids.some(id=>{const s=sites.find(x=>x.id===id);return s&&costData(s).settings.km===null}))try{await costSharedKey()}catch(e){routingReady=false;errors.push(e.message);for(const id of ids)costRouteIssues.set(id,e.message)}
   for(const id of ids){
    if(!valid())return;const s=sites.find(x=>x.id===id);if(!s)continue;
    const days=Object.entries(costData(s).days).filter(([d,a])=>a.program&&!a.fuel);
    if(!days.length)continue;
    const v=costData(s).settings;let route=null;
-   if(v.km===null&&routingReady)try{route=await costLookupRoute(v.address||s.name)}catch(e){errors.push(s.name+': '+e.message)}
+   if(v.km===null&&routingReady)try{route=await costLookupRoute(v.address||s.name);costRouteIssues.delete(id)}catch(e){costRouteIssues.set(id,e.message);errors.push(s.name+': '+e.message)}
    for(const [d,a] of days){
     if(!valid())return;let ref=costValidRef(a.autoFuel?.ref,d);
     if(d<=romeDate()){
@@ -442,9 +443,49 @@ async function costRefreshAllTravel(siteId=''){
      ref=refs.get(d)||ref;
     }
     if(!valid())return;
-    try{await queueCloud(id,{type:'costEnrich',day:d,route,fuelRef:ref,profiles:costProfiles(s,a.assignments)});changed++}catch(e){errors.push(s.name+' · '+day(d)+': '+e.message)}
+    try{await queueCloud(id,{type:'costEnrich',day:d,route,fuelRef:ref,profiles:costProfiles(s,a.assignments),legacyShares:costLegacyShares(d,a.assignments)});changed++}catch(e){errors.push(s.name+' · '+day(d)+': '+e.message)}
    }
   }
   if(valid()){if(currentView==='costRoutes')openCostRoutes();else if(currentView==='costHub')openCostHub();else if(currentView==='cost'&&active){openCost(active.id,costDate,true);costReveal('travel')}toast(changed+' schede trasporti aggiornate');if(errors.length)alert('Schede aggiornate: '+changed+'\nDati da completare:\n'+[...new Set(errors)].join('\n'))}
  }finally{if(generation===cloudGeneration){costLookupBusy=false;cloudStatus(cloudCached?'Offline · dati in cache':'Firebase connesso')}}
+}
+
+function costProgramOwned(a,user){
+ const identities=[user?.uid,user?.email].filter(Boolean).map(x=>String(x).toLowerCase());
+ const own=x=>x&&identities.includes(String(x.by||'').toLowerCase());
+ return !!a?.program&&own(a.program)&&(!a.labor||own(a.labor))&&(!a.fuel||own(a.fuel));
+}
+function costProgramFingerprint(a){const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;return JSON.stringify(canonical([a.program||null,a.assignments||[],a.labor||null,a.fuel||null,a.autoFuel||null]))}
+function costResetCandidates(rows,user){
+ return rows.flatMap(s=>Object.entries(costData(s).days).filter(([d,a])=>costProgramOwned(a,user)).map(([d,a])=>({id:s.id,name:s.name,day:d,file:a.program.file||'PDF',expected:costProgramFingerprint(a),backup:{program:a.program,assignments:a.assignments||[],labor:a.labor||null,fuel:a.fuel||null,autoFuel:a.autoFuel||null}}))).sort((a,b)=>a.day.localeCompare(b.day)||a.name.localeCompare(b.name));
+}
+function costRemoveImported(s,entry,user){
+ const ledger=costData(s),d=cdate(entry.day),a=ledger.days[d];
+ if(!costProgramOwned(a,user)||costProgramFingerprint(a)!==entry.expected)throw Error('Programma modificato o non appartenente al tuo account: '+s.name+' · '+d);
+ const next={...a,assignments:[]};for(const k of ['program','labor','fuel','autoFuel'])delete next[k];
+ if(Object.keys(next).every(k=>k==='assignments'||k==='expenses')&&!(next.expenses||[]).length)delete ledger.days[d];else ledger.days[d]=next;
+ s.costLedger=ledger;return s;
+}
+let costResetList=[];
+function costResetPanel(){
+ if(costDemo||!canEdit())return '';
+ costResetList=costResetCandidates(sites,cloudUser);
+ const others=sites.reduce((n,s)=>n+Object.values(costData(s).days).filter(a=>a.program&&!costProgramOwned(a,cloudUser)).length,0);
+ return '<details class="panel no-print"><summary><b>Gestione importazioni · annulla programmi caricati per errore</b></summary><p class="muted">Rimuove solo i programmi del tuo account selezionati, ore e trasporti associati. Mantiene spese, cantieri, avanzamenti, configurazione e percorsi già acquisiti. '+others+' schede di altri utenti o con conferme di altri utenti escluse.</p>'+(costResetList.length?'<div class="tablewrap"><table><thead><tr><th>Rimuovi</th><th>Data</th><th>Cantiere</th><th>File</th></tr></thead><tbody>'+costResetList.map((x,i)=>'<tr><td><input type="checkbox" class="tk-reset-program" data-index="'+i+'" aria-label="Seleziona programma"></td><td>'+day(x.day)+'</td><td>'+E(x.name)+'</td><td>'+E(x.file)+'</td></tr>').join('')+'</tbody></table></div><div class="toolbar"><button onclick="costResetSelect(false)">Deseleziona tutti</button><button onclick="costResetSelect(true)">Seleziona tutti</button><button class="danger" onclick="costResetImported()">Rimuovi programmi selezionati</button></div>':'<p>Nessun programma rimovibile del tuo account.</p>')+'</details>';
+}
+function costResetSelect(v){for(const x of document.querySelectorAll('.tk-reset-program'))x.checked=v}
+async function costResetImported(){
+ if(!requireEditor()||costDemo||costBusy||pendingWrites||costLookupBusy)return;
+ const entries=[...document.querySelectorAll('.tk-reset-program:checked')].map(x=>costResetList[Number(x.dataset.index)]).filter(Boolean);
+ if(!entries.length)return toast('Seleziona almeno un programma.');
+ if(!confirm('Eliminare '+entries.length+' schede giornaliere REALI del tuo account? Saranno rimossi i programmi, le ore e i viaggi associati. Le spese indipendenti e gli avanzamenti restano. Verrà scaricato un backup JSON prima della rimozione.'))return;
+ const g=cloudGeneration;
+ try{download('TEKNO-backup-programmi-'+romeDate()+'.json',JSON.stringify({type:'cost-program-reset-backup',at:new Date().toISOString(),entries},null,2),'application/json')}catch(e){return toast('Backup non generato: nessuna rimozione eseguita')}
+ costBusy=true;pendingWrites++;cloudStatus('Rimozione programmi selezionati…');
+ try{
+  const result=await window.TKCloud.resetImportedPrograms(entries.map(({id,day,expected})=>({id,day,expected})));
+  if(g!==cloudGeneration)return;for(const s of result){const i=cloudRows.findIndex(x=>x.id===s.id);if(i>=0)cloudRows[i]=normalizeSite(s)}
+  sites=cloudRows.map(s=>normalizeSite(sanitize(s)));openCostHub();toast(entries.length+' schede rimosse. Spese e avanzamenti conservati.');
+ }catch(e){if(g===cloudGeneration)toast('Nessuna rimozione eseguita: '+e.message)}
+ finally{if(g===cloudGeneration){costBusy=false;pendingWrites--;cloudStatus(cloudCached?'Offline · dati in cache':'Firebase connesso');refreshCloudView()}}
 }
