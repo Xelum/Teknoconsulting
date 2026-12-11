@@ -262,3 +262,70 @@ html[data-theme=studio] .studio-project:nth-child(3n+3),html[data-theme=studio] 
 @media(max-width:580px){.studio-deadlines{grid-template-columns:1fr}html[data-theme=studio] .studio-hero{padding:20px;gap:8px;grid-template-columns:1fr;min-height:0!important}html[data-theme=studio] .studio-ring-wrap{justify-content:flex-start}html[data-theme=studio] .studio-hero h2{font-size:36px}html[data-theme=studio] .studio-projects{grid-template-columns:1fr}html[data-theme=studio] .filter-tools{grid-template-columns:1fr}html[data-theme=studio] .finance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}html[data-theme=studio] .metric strong{font-size:21px}html[data-theme=studio] .metric{padding:13px;min-height:100px}html[data-theme=studio] .studio-metric-icon.studio-only{width:25px;height:25px}html[data-theme=studio] .studio-project h3{min-height:0}}
 @media(prefers-reduced-motion:reduce){html[data-theme=studio] *,html[data-theme=studio] *:before,html[data-theme=studio] *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media print{html[data-theme=studio] main{margin:0!important;padding:0!important;min-height:0}html[data-theme=studio] .studio-only,html[data-theme=studio] .studio-overview{display:none!important}html[data-theme=studio] .classic-portfolio-table{display:block!important}html[data-theme=studio] .dashboard-grid{grid-template-columns:repeat(3,minmax(0,1fr))}html[data-theme=studio] .panel,html[data-theme=studio] .metric,html[data-theme=studio] .site-summary{background:#fff;box-shadow:none;backdrop-filter:none;animation:none;transform:none}html[data-theme=studio] .metric{min-height:0;padding:10px}html[data-theme=studio] .portfolio-table{border-spacing:0;white-space:normal}html[data-theme=studio] .portfolio-table tbody td{padding:5px}}
+
+
+/* Studio 4.2 — luminous surfaces and full-width portfolio rows. */
+html[data-theme=studio] body{background:radial-gradient(ellipse at 9% 9%,#b4d9f6b0,transparent 42%),radial-gradient(ellipse at 100% 2%,#ffd1a2a3,transparent 34%),radial-gradient(ellipse at 90% 86%,#a7dafa95,transparent 46%),linear-gradient(135deg,#d9e8f5,#eef5fb 50%,#f9eee3);background-attachment:fixed}
+html[data-theme=studio] header{background:linear-gradient(148deg,#204f7d,#112c4e 58%,#185585);border-color:#72b7e25c;box-shadow:0 20px 50px #19344f35,inset 0 1px 0 #c6eaff66}
+html[data-theme=studio] .studio-hero{background:radial-gradient(ellipse at 94% 0%,#66d4ff95,transparent 60%),radial-gradient(ellipse at 0% 100%,#ffb36b45,transparent 45%),linear-gradient(120deg,#15385b,#185a8b 70%,#248dc0);border-color:#c3eaff9e}
+html[data-theme=studio] .studio-hero h2{font-size:clamp(30px,3.2vw,48px);font-weight:680;letter-spacing:-1.9px;overflow-wrap:normal}
+html[data-theme=studio] .studio-ring svg{filter:drop-shadow(0 0 10px #9ee4ff70)}
+html[data-theme=studio] .studio-ring-value{stroke:#b3edff}
+html[data-theme=studio] .studio-agenda,html[data-theme=studio] .panel,html[data-theme=studio] .site-summary{background:#ffffffef;border-color:#c2d9ec;box-shadow:0 8px 26px #1e517918,inset 0 1px 0 white}
+html[data-theme=studio] .primary{background:linear-gradient(120deg,#1b5384,#2375ad);border-color:#4c94c8;box-shadow:0 4px 14px #2375ad29}
+html[data-theme=studio] .cost-action{background:linear-gradient(130deg,#fff1dd,#ffe3bd);color:#794714;border-color:#edb877}
+html[data-theme=studio] .studio-view-toggle{background:#e2eef9;border:1px solid #c8dff0}
+html[data-theme=studio] .studio-view-toggle button[aria-pressed=true]{color:#145c94;box-shadow:0 2px 8px #2c83c727}
+html[data-theme=studio] .dashboard-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:14px}
+html[data-theme=studio] .metric{min-width:0;min-height:119px;padding:17px 16px;background:linear-gradient(145deg,#fff 30%,#edf6ff);border:1px solid #b9d7ee;box-shadow:0 6px 21px #28669816,inset 0 1px 0 #fff;isolation:isolate}
+html[data-theme=studio] .metric-gold{background:linear-gradient(145deg,#fff 35%,#fff0dd);border-color:#edcfab}
+html[data-theme=studio] .metric-green{background:linear-gradient(145deg,#fff 35%,#e8f9f2);border-color:#b7e2d0}
+html[data-theme=studio] .metric-red{background:linear-gradient(145deg,#fff 35%,#fff0eb);border-color:#edc8bd}
+html[data-theme=studio] .metric .eyebrow{font-size:11px;color:#425d76;min-height:25px;padding-right:30px}
+html[data-theme=studio] .metric .studio-metric-icon.studio-only{position:absolute;right:13px;top:13px;float:none;background:#d9ecff;color:#226bac}
+html[data-theme=studio] .metric-gold .studio-metric-icon.studio-only{background:#ffe3bf;color:#ae651c}
+html[data-theme=studio] .metric-green .studio-metric-icon.studio-only{background:#d7f4e5;color:#187f59}
+html[data-theme=studio] .metric-red .studio-metric-icon.studio-only{background:#ffe1d8;color:#ad4738}
+html[data-theme=studio] .metric strong{display:block;white-space:nowrap;overflow-wrap:normal;word-break:normal;font-size:clamp(18px,1.55vw,26px);font-weight:680;letter-spacing:-.9px;font-variant-numeric:tabular-nums;max-width:100%}
+html[data-theme=studio] .finance-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr))}
+html[data-theme=studio] .finance-grid .metric strong{font-size:clamp(18px,1.55vw,25px)}
+html[data-theme=studio] .metric-sub{color:#516a81;font-size:11px}
+html[data-theme=studio] .studio-projects{display:grid;grid-template-columns:minmax(0,1fr);gap:17px;margin-top:18px;padding:5px 3px 8px}
+html[data-theme=studio] .studio-project{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.1fr);grid-template-areas:"identity stage money timing" "identity actions actions actions";align-items:center;gap:12px 22px;padding:23px 25px;min-height:164px;background:linear-gradient(122deg,#fff 30%,#f4faff 84%,#e9f4ff);border:1px solid #a7cdea;border-radius:22px;box-shadow:0 5px 18px #217dc419,0 0 0 1px #92d8ff18,inset 0 1px 0 #fff;outline:none;isolation:isolate}
+html[data-theme=studio] .studio-project-identity{grid-area:identity;min-width:0;align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:7px;padding-right:14px;border-right:1px solid #dceaf6}
+html[data-theme=studio] .studio-project-top{justify-content:flex-start;align-items:center;gap:10px}
+html[data-theme=studio] .studio-site-symbol{background:linear-gradient(135deg,#d9efff,#c1dfff);color:#165e9b;width:39px;height:39px}
+html[data-theme=studio] .studio-project h3{font-size:18px;font-weight:690;line-height:1.28;min-height:0;letter-spacing:-.5px}
+html[data-theme=studio] .studio-project .studio-ref{font-size:12px;color:#48647e;margin-top:0}
+html[data-theme=studio] .studio-project-stage{grid-area:stage;display:grid;gap:10px;min-width:0}
+html[data-theme=studio] .studio-project-progress{flex-wrap:wrap;gap:3px}
+html[data-theme=studio] .studio-project-progress .muted{font-size:12px;color:#48647e}
+html[data-theme=studio] .studio-project-progress strong{font-size:30px;font-weight:680}
+html[data-theme=studio] .studio-project .bar{height:9px;margin:0;background:#d9e8f4;box-shadow:inset 0 1px 3px #294e7020}
+html[data-theme=studio] .studio-project .bar i{box-shadow:0 0 9px #3b94e050}
+html[data-theme=studio] .studio-project-money{grid-area:money;grid-template-columns:1fr;gap:10px;padding:0 0 0 16px;border:0;border-left:1px solid #dceaf6;min-width:0}
+html[data-theme=studio] .studio-project-money span,html[data-theme=studio] .studio-project-bottom label{font-size:10px;font-weight:600;letter-spacing:.55px;color:#48647e}
+html[data-theme=studio] .studio-project-money b{font-size:15px;white-space:nowrap;overflow-wrap:normal;word-break:normal;font-variant-numeric:tabular-nums;color:#183853}
+html[data-theme=studio] .studio-project-bottom{grid-area:timing;display:grid;gap:8px;align-items:start;border-left:1px solid #dceaf6;padding-left:16px;min-width:0}
+html[data-theme=studio] .studio-project-bottom .forecast-cell{text-align:left;max-width:none;min-width:0}
+html[data-theme=studio] .studio-project-bottom .forecast-cell .forecast-caption{margin-inline:0;color:#526b80}
+html[data-theme=studio] .studio-project-bottom .forecast-number{font-size:25px;font-weight:700}
+html[data-theme=studio] .studio-project-bottom .forecast-age{color:#60758a}
+html[data-theme=studio] .studio-project-date{font-size:15px;margin-top:1px}
+html[data-theme=studio] .studio-project-actions{grid-area:actions;justify-content:flex-end;gap:8px;border-top:1px solid #e1edf6;padding-top:10px;margin:0}
+html[data-theme=studio] .studio-project-actions button{flex:0 1 152px;font-size:12px;padding:10px 13px;border-radius:11px}
+html[data-theme=studio] .studio-project-actions .studio-open{background:linear-gradient(120deg,#174a77,#236b9e);border-color:#2b7db6;color:white;box-shadow:0 4px 12px #236b9e23}
+html[data-theme=studio] .studio-project-actions .studio-cost{background:#e8f4ff;border-color:#bad9ef;color:#185789}
+html[data-theme=studio] .studio-project-actions .studio-cost:hover{background:#d6ebff}
+html[data-theme=studio] .studio-project:focus-visible,html[data-theme=studio] .studio-project:focus-within,html[data-theme=studio] .studio-project[data-selected=true]{border-color:#189cf3;box-shadow:0 0 0 2px #52bfff85,0 0 25px #21a8ff63,0 12px 28px #286c9c24}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ html[data-theme=studio] :is(.studio-project,.metric,.tk-flow-card,.tk-site-card,.studio-agenda){box-shadow:0 6px 21px #28669816,0 0 calc(6px + 17px * var(--studio-glow,0)) rgb(41 160 255 / calc(.05 + .3 * var(--studio-glow,0)));transition:box-shadow .22s,border-color .22s}
+ html[data-theme=studio] :is(.studio-project,.metric,.tk-flow-card,.tk-site-card,.studio-agenda):hover{border-color:#45b6ff;box-shadow:0 0 0 1px #7fceff80,0 0 22px #36adff55,0 12px 28px #286c9c24}
+ html[data-theme=studio] :is(.studio-project,.metric,.tk-flow-card,.tk-site-card,.studio-agenda):after{background:radial-gradient(340px circle at var(--mx,50%) var(--my,50%),#87d8ff40,transparent 75%)}
+ html[data-theme=studio] .studio-project[data-selected=true],html[data-theme=studio] .studio-project:focus-within{border-color:#159cff;box-shadow:0 0 0 2px #52bfff9c,0 0 29px #149dff78,0 12px 28px #286c9c26}
+}
+/* Narrow workspaces keep one project per row, with the contents reflowing. */
+@media(max-width:1300px){html[data-theme=studio] .studio-project{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"identity stage timing" "identity money actions";gap:12px 18px;padding:20px}html[data-theme=studio] .studio-project-money{border-left:0;padding:0;grid-template-columns:1fr;gap:5px}html[data-theme=studio] .studio-project-actions{flex-wrap:wrap;border:0;padding:0}html[data-theme=studio] .studio-project-actions button{flex:1 1 100%;max-width:100%}html[data-theme=studio] .studio-project h3{font-size:17px}}
+@media(max-width:1000px){html[data-theme=studio] .studio-project{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"identity identity" "stage timing" "money actions";gap:14px}html[data-theme=studio] .studio-project-identity{border-right:0;border-bottom:1px solid #dceaf6;padding:0 0 12px}html[data-theme=studio] .studio-project-bottom{padding-left:12px}}
+@media(max-width:580px){html[data-theme=studio] .dashboard-grid,html[data-theme=studio] .finance-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:9px}html[data-theme=studio] .metric{padding:12px;min-height:100px}html[data-theme=studio] .metric strong,html[data-theme=studio] .finance-grid .metric strong{font-size:clamp(16px,4.4vw,20px);letter-spacing:-.7px}html[data-theme=studio] .metric .eyebrow{font-size:10px}html[data-theme=studio] .metric .studio-metric-icon.studio-only{top:9px;right:9px}html[data-theme=studio] .studio-project{padding:16px;gap:13px;grid-template-areas:"identity identity" "stage stage" "money timing" "actions actions"}html[data-theme=studio] .studio-project-actions{flex-wrap:nowrap;border-top:1px solid #dceaf6;padding-top:12px}html[data-theme=studio] .studio-project-actions button{flex:1 1 0;white-space:normal}html[data-theme=studio] .studio-project-money b{font-size:13px}html[data-theme=studio] .studio-project-bottom .forecast-number{font-size:21px}}
+@media print{html[data-theme=studio] .dashboard-grid{grid-template-columns:repeat(3,minmax(0,1fr))}html[data-theme=studio] .metric{background:white!important;box-shadow:none!important;border-color:#dbe5ed!important;padding:8px;min-height:0}html[data-theme=studio] .metric strong{font-size:16px}html[data-theme=studio] .metric .eyebrow{min-height:0;padding:0}}
