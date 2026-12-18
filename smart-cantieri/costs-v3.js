@@ -260,20 +260,26 @@ function costVehicleProfile(a,v){
  const valid=x=>typeof x==='number'&&Number.isFinite(x)&&x>0&&x<=100;
  const rawFuel=String(f?.fuel||'').trim().toLowerCase(),fuel=/^(gasolio|diesel)(\s|$)/.test(rawFuel)?'diesel':rawFuel,model=[f?.make,f?.model,f?.yearReg].filter(Boolean).join(' ');
  if(fuel&&fuel!=='diesel')return {vehicle:model||a.vehicle,fuel,cons:null,consSource:'Non diesel · da gestire separatamente',nonDiesel:true};
- if(own&&valid(own.cons)&&own.source)return {vehicle:model||a.vehicle,fuel:fuel||'diesel dichiarato',cons:own.cons,consSource:'Scheda mezzo · '+own.source};
  const measured=Number(f?.consumptionL100km),source=String(f?.consumptionSource||'').trim();
- if(valid(measured)&&source)return {vehicle:model||a.vehicle,fuel:fuel||'diesel da verificare',cons:measured,consSource:source};
+ if(valid(measured)&&source&&fuel==='diesel'&&!(costDemo&&own&&valid(own.cons)&&own.source))return {vehicle:model||a.vehicle,fuel,cons:measured,consSource:source};
+ if(own&&valid(own.cons)&&own.source)return {vehicle:model||a.vehicle,fuel:fuel||'diesel dichiarato',cons:own.cons,consSource:'Profilo locale · '+own.source};
  if(fuel==='diesel')return {vehicle:model||a.vehicle,fuel,cons:v.cons,consSource:'Stima generica del cantiere · non verificata per modello'};
  return {vehicle:model||a.vehicle,fuel:fuel||'non verificato',cons:null,consSource:f?'Alimentazione non indicata':'Targa non riconosciuta nel portale TK'};
 }
-function costSetVehicleProfile(plate){
+async function costSetVehicleProfile(plate){
  if(!requireEditor()||costLookupBusy||costBusy)return;
- const row=costFleet.get(cplate(plate)),fuel=String(row?.fuel||'').toLowerCase();
- if(fuel&&fuel!=='diesel')return toast('Mezzo non diesel: non applicare il prezzo del gasolio.');
- const val=prompt('Consumo diesel in l/100 km per '+plate+' (da scheda tecnica o rifornimenti misurati)');
+ const generation=cloudGeneration,simulation=costDemo;try{costFleetLoaded=false;await costLoadFleet()}catch(e){return toast('Anagrafica TK non disponibile: '+e.message)}
+ if(generation!==cloudGeneration||simulation!==costDemo||!canEdit())return;
+ const row=costFleet.get(cplate(plate)),fuel=String(row?.fuel||'').trim().toLowerCase();
+ if(fuel&&!/^(diesel|gasolio)(\s|$)/.test(fuel))return toast('Mezzo non diesel: non applicare il prezzo del gasolio.');
+ if(!row&&!costDemo)return toast('Targa assente o duplicata in Gestione Mezzi TK.');
+ const val=prompt('Consumo diesel in L/100 km per '+plate+' (stima gestionale o rifornimenti misurati)',row?.consumptionL100km??'');
  if(val===null)return;const cons=Number(val.replace(',','.'));if(!Number.isFinite(cons)||cons<=0||cons>100)return toast('Consumo non valido');
- const source=prompt('Fonte del dato (es. certificato di conformità, scheda costruttore con versione motore, oppure misurazione pieno-pieno).');if(!source?.trim())return toast('Serve indicare la fonte');
- costLocalSet('consumption:'+cplate(plate),JSON.stringify({cons,source:source.trim().slice(0,180)}));toast('Profilo memorizzato. Ricalcola i trasporti per applicarlo alle giornate non confermate.');
+ const source=prompt('Fonte del dato (stima gestionale, scheda tecnica o rifornimenti misurati).',row?.consumptionSource||'');if(!source?.trim())return toast('Serve indicare la fonte');
+ if(costDemo){costLocalSet('consumption:'+cplate(plate),JSON.stringify({cons,source:source.trim().slice(0,180)}));return toast('Profilo memorizzato nella simulazione. Ricalcola i trasporti.')}
+ costLookupBusy=true;
+ try{await window.TKCloud.setFleetConsumption(plate,cons,source);costFleetLoaded=false;toast('Profilo condiviso aggiornato in Gestione Mezzi TK. Ricalcola i trasporti per applicarlo alle giornate già acquisite.')}
+ catch(e){toast('Profilo non salvato: '+e.message)}finally{costLookupBusy=false}
 }
 function costAutoRows(s,d,ref,profiles,legacyShares={}){
  const v=costData(s).settings,rows=costFuelRowsOriginal(s,d),dow=new Date(d+'T00:00:00Z').getUTCDay(),route=v.route;
@@ -448,7 +454,7 @@ async function costEnrichCurrent(){
  if(!requireEditor()||!active||pendingWrites||costBusy||costLookupBusy)return;const id=active.id,d=costDate,g=cloudGeneration,s=active,v=costData(s).settings,a=costDay(s,d);let route=null,ref=a.autoFuel?.ref||null,errors=[];
  if(a.fuel)return toast('Viaggi già confermati manualmente: nessun valore sovrascritto');
  costLookupBusy=true;const btn=$('tkEnrichButton');if(btn){btn.disabled=true;btn.textContent='Elaborazione in corso…'}
- try{await costLoadFleet()}catch(e){errors.push('Anagrafica TK: '+e.message)}
+ costFleetLoaded=false;try{await costLoadFleet()}catch(e){errors.push('Anagrafica TK: '+e.message)}
  try{if(v.km===null)route=await costLookupRoute(v.address||s.name)}catch(e){errors.push(e.message)}
  if(a.program&&!ref&&d<=romeDate())try{ref=await costDailyPrice(d)}catch(e){errors.push(e.message)}
  if(g!==cloudGeneration||!canEdit()){costLookupBusy=false;return}
@@ -648,7 +654,7 @@ async function costRefreshAllTravel(siteId=''){
  costLookupBusy=true;costFuelRequests.clear();cloudStatus('Aggiornamento trasporti in corso…');
  const valid=()=>generation===cloudGeneration&&simulation===costDemo&&cloudReady&&canEdit();
  try{
-  try{await costLoadFleet()}catch(e){errors.push('Anagrafica TK: '+e.message)}
+  costFleetLoaded=false;try{await costLoadFleet()}catch(e){errors.push('Anagrafica TK: '+e.message)}
   let routingReady=true;if(ids.some(id=>{const s=sites.find(x=>x.id===id);return s&&costData(s).settings.km===null}))try{await costSharedKey()}catch(e){routingReady=false;errors.push(e.message);for(const id of ids)costRouteIssues.set(id,e.message)}
   for(const id of ids){
    if(!valid())return;const s=sites.find(x=>x.id===id);if(!s)continue;
