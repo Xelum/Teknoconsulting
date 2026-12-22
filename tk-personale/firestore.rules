@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function profilePath() { return /databases/$(database)/documents/profiles/$(request.auth.uid); }
+    function hasProfile() { return signedIn() && exists(profilePath()); }
+    function profile() { return get(profilePath()).data; }
+    function enabled() { return hasProfile() && profile().active == true; }
+    function isAdmin() { return enabled() && profile().role == 'admin'; }
+    function isEmployee() { return enabled() && profile().role in ['employee','moderator']; }
+    function canReview() { return enabled() && profile().role in ['admin','moderator']; }
+    function dateString(value) {
+      return value is string && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+    function timeString(value) {
+      return value is string && value.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+    function validPeriod(d) {
+      return dateString(d.startDate) && dateString(d.endDate)
+        && d.endDate >= d.startDate
+        && ((d.type == 'orario' && d.startDate == d.endDate
+             && timeString(d.startTime) && timeString(d.endTime) && d.endTime > d.startTime)
+            || (d.type in ['ferie','giornaliero'] && d.startTime == '' && d.endTime == ''));
+    }
+    function validRequest(d) {
+      let fields = ['employeeId','employeeName','type','startDate','endDate','startTime','endTime',
+        'note','status','createdAt','decisionAt','decisionBy','decisionName','reason'];
+      return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+        && d.employeeId == request.auth.uid && d.employeeName == profile().name
+        && d.employeeName is string && d.employeeName.size() > 0 && d.employeeName.size() <= 150
+        && d.type in ['ferie','giornaliero','orario'] && validPeriod(d)
+        && d.note is string && d.note.size() <= 400
+        && d.status == 'pending' && d.createdAt == request.time
+        && d.decisionAt == null && d.decisionBy == null && d.decisionName == null && d.reason == '';
+    }
+    match /profiles/{uid} {
+      // The console or trusted Admin SDK creates, disables and changes roles.
+      // An admin may only grant or revoke delegation on existing non-admin profiles.
+      // Account creation, activation and the administrator role remain console-only.
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, delete: if false;
+      allow update: if isAdmin() && uid != request.auth.uid
+        && resource.data.active == true
+        && resource.data.role in ['employee','moderator']
+        && request.resource.data.role in ['employee','moderator']
+        && request.resource.data.role != resource.data.role
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role','delegationChangedAt','delegationChangedBy'])
+        && request.resource.data.delegationChangedAt == request.time
+        && request.resource.data.delegationChangedBy == request.auth.uid;
+    }
+    match /requests/{id} {
+      allow get, list: if canReview() || (isEmployee() && resource.data.employeeId == request.auth.uid);
+      allow create: if isEmployee() && validRequest(request.resource.data);
+      allow update: if canReview()
+        && resource.data.employeeId != request.auth.uid
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','decisionAt','decisionBy','decisionName','reason'])
+        && request.resource.data.status in ['approved','rejected']
+        && request.resource.data.decisionAt == request.time
+        && request.resource.data.decisionBy == request.auth.uid
+        && request.resource.data.decisionName == profile().name
+        && request.resource.data.reason is string && request.resource.data.reason.size() <= 400;
+      allow delete: if false;
+    }
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}
