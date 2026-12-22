@@ -420,3 +420,8 @@ dialog form{display:grid;gap:16px}
   button,.choice{touch-action:manipulation}
 }
 @media(max-width:350px){.brand strong{font-size:.65rem;letter-spacing:.025em}}
+.mode-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;margin:0 0 16px;background:#fff;border:1px solid #dfe7f3;border-radius:14px;color:#213b60;font-size:.9rem;font-weight:650}
+.delegation-panel{margin-top:22px;scroll-margin-top:12px}
+.delegate-row{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #e4eaf3;border-radius:13px;min-width:0}
+.delegate-info{min-width:0;flex:1;display:grid;gap:3px;overflow-wrap:anywhere}.delegate-info small{color:var(--muted);font-size:.8rem}
+@media(max-width:760px){.mobile-dock.three-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}#root:not([data-mobile-tab="delegations"]) .delegation-panel{display:none}#root[data-mobile-tab="delegations"] .admin-layout,#root[data-mobile-tab="delegations"] #stats{display:none}.delegation-panel{margin-top:0}.delegate-row{gap:8px;padding:10px}.delegate-row .button{max-width:125px;white-space:normal;line-height:1.2}.mode-switch{padding:10px 12px}.mode-switch .button{min-height:44px}}
