@@ -484,3 +484,45 @@ input::placeholder,textarea::placeholder{color:#70859c}
  .calendar-cell:not(.blank){min-width:0}
 }
 @media (max-width:350px){.card{padding:14px 10px}.entry{padding:11px 9px}.action-row button{min-width:94px}.badge{gap:4px;font-size:.73rem}}
+
+/* Safari/iOS native date and time controls: keep the complete control inside
+   its grid cell, including the native value and picker affordance. */
+@media (max-width:760px){
+  .request-card,.request-card form,.request-card .form-grid,.request-card .form-grid .field{
+    min-width:0;max-width:100%;
+  }
+  .request-card .form-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:14px 12px;
+  }
+  .request-card .form-grid .field:not([hidden]){
+    display:grid;grid-template-columns:minmax(0,1fr);align-content:start;
+  }
+  .request-card .form-grid input[type="date"],
+  .request-card .form-grid input[type="time"]{
+    -webkit-appearance:none;appearance:none;
+    display:block;box-sizing:border-box;
+    width:100%;min-width:0;max-width:100%;
+    inline-size:100%;min-inline-size:0;max-inline-size:100%;
+    margin:0;padding:12px 10px;min-height:52px;
+    text-align:center;background:#fff;
+  }
+  .request-card input[type="date"]::-webkit-date-and-time-value,
+  .request-card input[type="time"]::-webkit-date-and-time-value{
+    display:block;box-sizing:border-box;
+    width:100%;min-width:0;max-width:100%;
+    margin:0;padding:0;text-align:center;
+  }
+  .request-card input[type="date"]::-webkit-datetime-edit,
+  .request-card input[type="time"]::-webkit-datetime-edit{
+    min-width:0;max-width:100%;padding:0;
+  }
+  .request-card .form-grid textarea,.request-card .note-toggle{
+    box-sizing:border-box;min-width:0;max-width:100%;
+  }
+}
+@media (max-width:480px){
+  .request-card .form-grid{
+    grid-template-columns:minmax(0,1fr);gap:13px;
+  }
+}
