@@ -8,6 +8,8 @@ export function period(r){return (r.startDate===r.endDate?formatDate(r.startDate
 export const today=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 export function csvCell(v){let raw=String(v??"");if(/^[\s]*[=+@\-]/.test(raw)||/^[\t\r\n]/.test(raw))raw="'"+raw;return '"'+raw.replaceAll('"','""')+'"';}
 export const activeOn=(r,d)=>r.status==="approved"&&r.startDate<=d&&r.endDate>=d;
-export const canSubmit=p=>p?.active===true&&["employee","moderator"].includes(p.role);
-export const canReview=p=>p?.active===true&&["admin","moderator"].includes(p.role);
-export const canDecide=(p,r)=>canReview(p)&&!!r&&r.status==="pending"&&r.employeeId!==p.uid;
+
+// Delegation temporarily disabled. Legacy moderator accounts retain only employee access.
+export function normalizeProfile(p,uid){if(!p||p.active!==true||typeof p.name!=="string"||!p.name.trim()||!["employee","admin","moderator"].includes(p.role))return null;return {uid,name:p.name,role:p.role==="admin"?"admin":"employee",active:true};}
+export const canSubmit=p=>p?.active===true&&p.role==="employee";
+export const canDecide=(p,r)=>p?.active===true&&p.role==="admin"&&!!r&&r.status==="pending"&&r.employeeId!==p.uid;

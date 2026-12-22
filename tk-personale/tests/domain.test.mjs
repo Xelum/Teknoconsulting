@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {validate,validDate,validTime,csvCell,activeOn,canSubmit,canReview,canDecide} from "../dist/domain.mjs";
+import {validate,validDate,validTime,csvCell,activeOn,normalizeProfile,canSubmit,canDecide} from "../dist/domain.mjs";
 const base={type:"ferie",startDate:"2027-01-03",endDate:"2027-01-05",startTime:"",endTime:"",note:""};
 test("ferie valide",()=>assert.equal(validate(base),""));
 test("date impossibili e intervalli invertiti",()=>{assert.equal(validDate("2027-02-29"),false);assert.equal(validDate("2028-02-29"),true);assert.ok(validate({...base,endDate:"2027-01-01"}));});
@@ -9,6 +9,5 @@ test("tipologie e note non valide",()=>{assert.ok(validate({...base,type:"malatt
 test("calendario solo approvati",()=>{assert.equal(activeOn({...base,status:"approved"},"2027-01-04"),true);assert.equal(activeOn({...base,status:"pending"},"2027-01-04"),false);assert.equal(activeOn({...base,status:"approved"},"2027-01-06"),false);});
 test("CSV non esegue formule in celle controllate dall'utente",()=>{assert.equal(csvCell("=1+1"),"\"'=1+1\"");assert.equal(csvCell('A"B'),'"A""B"');assert.equal(csvCell("  +1"),"\"'  +1\"");});
 
-const employee={uid:"e",role:"employee",active:true},moderator={uid:"m",role:"moderator",active:true},admin={uid:"a",role:"admin",active:true};
-test("delega: il delegato conserva la propria area personale",()=>{assert.equal(canSubmit(employee),true);assert.equal(canSubmit(moderator),true);assert.equal(canSubmit(admin),false);assert.equal(canSubmit({...moderator,active:false}),false);});
-test("delega: solo amministratore e delegato decidono sulle richieste pendenti altrui",()=>{let req={employeeId:"e",status:"pending"};assert.equal(canReview(employee),false);assert.equal(canDecide(moderator,req),true);assert.equal(canDecide(admin,req),true);assert.equal(canDecide(employee,req),false);assert.equal(canDecide(moderator,{...req,employeeId:"m"}),false);assert.equal(canDecide(moderator,{...req,status:"approved"}),false);assert.equal(canDecide({...moderator,active:false},req),false);});
+test("account legacy moderatore: solo profilo dipendente, no approvazioni",()=>{const p=normalizeProfile({name:"Delegato",role:"moderator",active:true},"m");assert.equal(p.role,"employee");assert.equal(canSubmit(p),true);assert.equal(canDecide(p,{employeeId:"e",status:"pending"}),false);assert.equal(normalizeProfile({name:"A",role:"admin",active:"true"},"a"),null);});
+test("solo admin attivo decide le richieste pendenti di altri",()=>{const a=normalizeProfile({name:"Admin",role:"admin",active:true},"a");assert.equal(canDecide(a,{employeeId:"e",status:"pending"}),true);assert.equal(canDecide(a,{employeeId:"a",status:"pending"}),false);assert.equal(canDecide(a,{employeeId:"e",status:"approved"}),false);assert.equal(canDecide({...a,active:false},{employeeId:"e",status:"pending"}),false);});

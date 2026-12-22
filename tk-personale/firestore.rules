@@ -7,8 +7,8 @@ service cloud.firestore {
     function profile() { return get(profilePath()).data; }
     function enabled() { return hasProfile() && profile().active == true; }
     function isAdmin() { return enabled() && profile().role == 'admin'; }
+    // Delegation paused: old moderators have exactly the same access as employees.
     function isEmployee() { return enabled() && profile().role in ['employee','moderator']; }
-    function canReview() { return enabled() && profile().role in ['admin','moderator']; }
     function dateString(value) {
       return value is string && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
     }
@@ -35,24 +35,15 @@ service cloud.firestore {
     }
     match /profiles/{uid} {
       // The console or trusted Admin SDK creates, disables and changes roles.
-      // An admin may only grant or revoke delegation on existing non-admin profiles.
-      // Account creation, activation and the administrator role remain console-only.
+      // No client can create or elevate a profile, including administrators.
       allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
-      allow create, delete: if false;
-      allow update: if isAdmin() && uid != request.auth.uid
-        && resource.data.active == true
-        && resource.data.role in ['employee','moderator']
-        && request.resource.data.role in ['employee','moderator']
-        && request.resource.data.role != resource.data.role
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role','delegationChangedAt','delegationChangedBy'])
-        && request.resource.data.delegationChangedAt == request.time
-        && request.resource.data.delegationChangedBy == request.auth.uid;
+      allow create, update, delete: if false;
     }
     match /requests/{id} {
-      allow get, list: if canReview() || (isEmployee() && resource.data.employeeId == request.auth.uid);
+      allow get, list: if isAdmin() || (isEmployee() && resource.data.employeeId == request.auth.uid);
       allow create: if isEmployee() && validRequest(request.resource.data);
-      allow update: if canReview()
+      allow update: if isAdmin()
         && resource.data.employeeId != request.auth.uid
         && resource.data.status == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','decisionAt','decisionBy','decisionName','reason'])
