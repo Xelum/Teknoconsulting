@@ -11,3 +11,6 @@ test("CSV non esegue formule in celle controllate dall'utente",()=>{assert.equal
 
 test("account legacy moderatore: solo profilo dipendente, no approvazioni",()=>{const p=normalizeProfile({name:"Delegato",role:"moderator",active:true},"m");assert.equal(p.role,"employee");assert.equal(canSubmit(p),true);assert.equal(canDecide(p,{employeeId:"e",status:"pending"}),false);assert.equal(normalizeProfile({name:"A",role:"admin",active:"true"},"a"),null);});
 test("solo admin attivo decide le richieste pendenti di altri",()=>{const a=normalizeProfile({name:"Admin",role:"admin",active:true},"a");assert.equal(canDecide(a,{employeeId:"e",status:"pending"}),true);assert.equal(canDecide(a,{employeeId:"a",status:"pending"}),false);assert.equal(canDecide(a,{employeeId:"e",status:"approved"}),false);assert.equal(canDecide({...a,active:false},{employeeId:"e",status:"pending"}),false);});
+
+import {loginEmail} from "../dist/domain.mjs";
+test("codici dipendenti e compatibilità email esistenti",()=>{assert.equal(loginEmail("TK001"),"tk001@tk-personale.invalid");assert.equal(loginEmail("tk-12"),"tk012@tk-personale.invalid");assert.equal(loginEmail(" TK 007 "), "tk007@tk-personale.invalid");assert.equal(loginEmail("admin@example.com"),"admin@example.com");assert.equal(loginEmail("TK000"),"");assert.equal(loginEmail("TKABC"),"");assert.equal(loginEmail("non valido"),"");});
