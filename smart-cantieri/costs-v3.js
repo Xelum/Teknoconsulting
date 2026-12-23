@@ -1,7 +1,7 @@
 /* TEKNO Smart Cantieri V3.0 - Centro costi e andamento. */
 const TK_DEPOT='Strada Cassia Nord km 88.100, Viterbo, Italia';
 let costDate='',costPrograms=[],costAliases={},costDoc=null,costBusy=false,pdfLibrary=null;
-function resetCostSession(){costIntake=costNewIntake();costFuelRequests.clear();costDate='';costPrograms=[];costAliases={};costDoc=null;costBusy=false;costHubDoc=null;costConfirmPast=false;costLookupBusy=false;costFuelCache.clear();costRouteCache.clear();costFleet.clear();costFleetLoaded=false;costHubDocSite='';costSharedConfig=null;costRouteIssues.clear()}
+function resetCostSession(){costIntake=costNewIntake();costFuelRequests.clear();costDate='';costPrograms=[];costAliases={};costDoc=null;costBusy=false;costHubDoc=null;costConfirmPast=false;costLookupBusy=false;costFuelCache.clear();costRouteCache.clear();costGeoCache.clear();costFleet.clear();costFleetLoaded=false;costHubDocSite='';costSharedConfig=null;costRouteIssues.clear()}
 function cstr(v,max=300){return String(v??'').trim().slice(0,max)}
 function cnum(v,min=0,max=100000000){if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max)throw Error('Valore numerico non valido');return v}
 function cr(v){return Math.round((v+Number.EPSILON)*100)/100}
@@ -205,7 +205,7 @@ function renderProgressChart(){const el=$('siteChart');if(!el||!active)return;co
 
 // V3.3 — simplified intake, auditable day-specific fuel references, route suggestions.
 let costIntake=costNewIntake();
-let costHubDocSite='',costHubDoc=null,costConfirmPast=false,costLookupBusy=false,costFuelCache=new Map(),costRouteCache=new Map();
+let costHubDocSite='',costHubDoc=null,costConfirmPast=false,costLookupBusy=false,costFuelCache=new Map(),costRouteCache=new Map(),costGeoCache=new Map();
 const FUEL_ARCHIVE='https://raw.githubusercontent.com/LucaDDDD/benzina-data/main/data/';
 const FUEL_SOURCE='Media nazionale gasolio self, calcolo TEKNO su archivio giornaliero MIMIT (benzina-data)';
 const FUEL_DIRECT_SOURCE='Media nazionale gasolio self, calcolo TEKNO su CSV giornaliero MIMIT';
@@ -331,20 +331,52 @@ function costApply(s,op,by){
  }
  return s;
 }
-async function costFetchJSON(url){const res=await fetch(url,{signal:AbortSignal.timeout(18000),credentials:'omit'});if(!res.ok)throw Error(res.status===401||res.status===403?'Geoapify: chiave o dominio non autorizzato ('+res.status+')':res.status===429?'Geoapify: limite richieste raggiunto':'Servizio non disponibile ('+res.status+')');return res.json()}
-async function costGeocode(address,key){
+// Geoapify: retry only transient errors and retain the validated geocode in this session.
+async function costFetchJSON(url){
+ const attempts=2;
+ for(let attempt=0;attempt<attempts;attempt++){
+  let retry=false,delay=900,err;
+  try{
+   const res=await fetch(url,{signal:AbortSignal.timeout(attempt===0?18000:25000),credentials:'omit'});
+   if(res.ok)return await res.json();
+   if(res.status===401||res.status===403)throw Error('Geoapify: chiave o dominio non autorizzato ('+res.status+')');
+   err=Error(res.status===429?'Geoapify: limite richieste raggiunto':'Geoapify: servizio non disponibile ('+res.status+')');
+   retry=res.status===408||res.status===429||res.status>=500;
+   if(res.status===429){
+    const header=res.headers.get('Retry-After');
+    if(header){const seconds=Number(header),ms=Number.isFinite(seconds)?seconds*1000:Date.parse(header)-Date.now();if(Number.isFinite(ms)&&ms>5000)retry=false;else if(Number.isFinite(ms))delay=Math.max(delay,ms)}
+   }
+  }catch(e){
+   if(e?.name==='TimeoutError'||e?.name==='AbortError'){err=Error('Geoapify: tempo di risposta superato');retry=true}
+   else if(e instanceof TypeError){err=Error('Geoapify: connessione al servizio non riuscita');retry=true}
+   else{err=e;retry=false}
+  }
+  if(!retry||attempt===attempts-1)throw err;
+  await new Promise(resolve=>setTimeout(resolve,delay));
+ }
+}
+async function costResolveGeocode(address,key){
  const url='https://api.geoapify.com/v1/geocode/search?'+new URLSearchParams({text:address,filter:'countrycode:it',limit:'3',format:'geojson',apiKey:key});
  const data=await costFetchJSON(url),p=data.features?.[0]?.properties;
  if(!p||!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||!['building','street','amenity'].includes(p.result_type)||Number(p.rank?.confidence||0)<.6)throw Error('Indirizzo non riconosciuto con sufficiente precisione: specifica via e civico');
  const ambiguous=(data.features||[]).slice(1).some(f=>{const a=f.properties;if(!a||!Number.isFinite(a.lat)||!Number.isFinite(a.lon)||!['building','street','amenity'].includes(a.result_type))return false;return Number(a.rank?.confidence||0)>=Math.max(.6,Number(p.rank.confidence)-.04)&&Math.hypot((a.lat-p.lat)*111,(a.lon-p.lon)*85)>5});if(ambiguous)throw Error('Indirizzo ambiguo: completa via, civico e comune nei parametri del cantiere');
  return p;
 }
+function costGeocode(address,key){
+ const cacheKey=address.trim().toLowerCase().replace(/\s+/g,' ');
+ if(costGeoCache.has(cacheKey))return costGeoCache.get(cacheKey);
+ const pending=costResolveGeocode(address,key).catch(e=>{if(costGeoCache.get(cacheKey)===pending)costGeoCache.delete(cacheKey);throw e});
+ costGeoCache.set(cacheKey,pending);return pending;
+}
 async function costLookupRoute(address){
- const key=await costSharedKey();
+ const generation=cloudGeneration,simulation=costDemo;
+ const checkSession=()=>{if(generation!==cloudGeneration||simulation!==costDemo||!canEdit())throw Error('Sessione cambiata')};
+ const key=await costSharedKey();checkSession();
  const cacheKey=address.trim().toLowerCase();if(costRouteCache.has(cacheKey))return costRouteCache.get(cacheKey);
  let depot,dest;try{depot=await costGeocode(TK_DEPOT,key)}catch(e){throw Error('Capannone Viterbo: '+e.message)}try{dest=await costGeocode(address,key)}catch(e){throw Error('Destinazione '+address+': '+e.message)}
  const leg=async(a,b)=>{const u='https://api.geoapify.com/v1/routing?'+new URLSearchParams({waypoints:a.lat+','+a.lon+'|'+b.lat+','+b.lon,mode:'drive',units:'metric',apiKey:key});const x=await costFetchJSON(u),p=x.features?.[0]?.properties;if(!p||!Number.isFinite(p.distance)||p.distance<0)throw Error('Percorso non disponibile');return cr(p.distance/1000)};
- const route={km:await leg(depot,dest),returnKm:await leg(dest,depot),address,origin:depot.formatted,destination:dest.formatted,source:'Geoapify / OpenStreetMap',at:new Date().toISOString()};
+ checkSession();const km=await leg(depot,dest);checkSession();const returnKm=await leg(dest,depot);checkSession();
+ const route={km,returnKm,address,origin:depot.formatted,destination:dest.formatted,source:'Geoapify / OpenStreetMap',at:new Date().toISOString()};
  // Validated geocoding results are applied automatically.
  costRouteCache.set(cacheKey,route);return route;
 }
