@@ -390,3 +390,28 @@ html[data-theme=studio] .studio-project:focus-visible,html[data-theme=studio] .s
 .tk-intake-actions{justify-content:center;margin-top:22px}
 @media(max-width:850px){.tk-intake-process{grid-template-columns:1fr;gap:19px}.tk-intake-cinema{height:220px}.tk-intake-orbit{width:175px}.tk-intake-orbit-b{width:145px}.tk-intake-confirm{flex-direction:column;align-items:stretch}.tk-intake-hub .tk-doc-direct{grid-column:1/-1}.tk-intake-stats{grid-template-columns:1fr 1fr}.tk-intake-file{gap:9px}}
 @media(prefers-reduced-motion:reduce){.tk-intake-process *,.tk-intake-complete{animation:none!important;transition:none!important}}
+
+/* Document intake · matches existing Smart Cantieri panels and progress. */
+.tk-expense-card{margin:0 0 16px}
+.tk-expense-card.excluded{opacity:.82}
+.tk-expense-card-head{display:flex;align-items:center;gap:14px;min-width:0;margin-bottom:16px}
+.tk-expense-card-head>div{flex:1;min-width:0}
+.tk-expense-card-head h3{margin:0 0 4px;overflow-wrap:anywhere;font-size:16px}
+.tk-expense-card-head p{margin:0}
+.tk-expense-check{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:13px;font-weight:700}
+.tk-expense-check input{width:17px!important;height:17px!important;accent-color:#196695}
+.tk-expense-missing label{color:#8e5c11!important}
+.tk-expense-missing input,.tk-expense-missing select{border-color:#e2c47e!important;background:#fffcf2!important}
+.tk-expense-state{min-height:42px;display:flex;align-items:center;padding:9px 13px;border:1px solid #d5e0e9;border-radius:12px;background:#eef5f8;font-weight:650;font-size:13px;color:#23455b}
+.tk-expense-ddt,.tk-expense-link{margin-top:14px;border:1px solid #d9e3eb;border-radius:12px;padding:12px;background:#f6fafc}
+.tk-expense-ddt{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:13px}
+.tk-expense-link p,.tk-expense-sources{margin:8px 0 0;font-size:12px;color:#536976;line-height:1.55}
+.tk-expense-text{margin-top:12px;padding-top:10px;border-top:1px solid #dde6ed}
+.tk-expense-text summary{cursor:pointer;font-size:12px;color:#375d76;font-weight:700}
+.tk-expense-text pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;overflow:auto;background:#f2f6f9;padding:12px;border-radius:9px;font-size:11px}
+.tk-expense-add{display:inline-flex!important;align-items:center;justify-content:center;cursor:pointer;border:1px solid #c6d6e2;border-radius:10px;padding:10px 14px;font-weight:700;font-size:13px;color:#244b68;background:white}
+.tk-expense-add input{position:absolute;width:1px!important;height:1px!important;opacity:0}
+.tk-expense-add:focus-within{outline:2px solid #2e82b8;outline-offset:2px}
+.tk-expense-confirm{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-top:16px}
+.tk-expense-confirm p{margin:5px 0 0}
+@media(max-width:640px){.tk-expense-card-head{align-items:flex-start;gap:9px}.tk-expense-card-head .tk-intake-file-badge{flex-shrink:0}.tk-expense-card-head h3{font-size:14px}.tk-expense-check{gap:4px;font-size:11px}.tk-expense-confirm{display:grid;gap:12px}.tk-expense-confirm button{width:100%}}
