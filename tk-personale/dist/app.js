@@ -1,7 +1,7 @@
 import {firebaseConfig,expectedPersonnelProjectId} from "./config.js";
 import {TYPES,STATUS,validate,period,formatDate,today,csvCell,activeOn,normalizeProfile,canSubmit,canDecide,loginEmail} from "./domain.mjs?v=20261223-2";
 import {makeSignaturePad,rasterizeSignature,signatureValid,hasEmployeeSignature,hasDecisionSignature,signatureLabel} from "./signature-v1.mjs?v=2";
-import {renderDocument} from "./document-v1.mjs?v=2";
+import {renderDocument} from "./document-v1.mjs?v=3";
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
 const root=$("root"),logout=$("logout"),dialog=$("decision-dialog");

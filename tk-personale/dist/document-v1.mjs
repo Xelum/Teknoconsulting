@@ -42,12 +42,12 @@ export async function renderDocument(r,{draft=false,canvasFactory=makeCanvas,ima
  };
  const image=async(uri,x,y,w,h)=>{const im=await imageLoader(uri);const iw=im.width,ih=im.height;if(!iw||!ih)throw Error("Immagine non valida");const s=Math.min(w/iw,h/ih),dw=iw*s,dh=ih*s;ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh)};
  await image(HEADER,22,17,551,70);
- txt("RICHIESTA FERIE / PERMESSO",32,99,19,true);txt(pdfId(r),32,124,9,true,MUTED);
+ txt("RICHIESTA FERIE / PERMESSO",32,99,19,true);
  const state=draft?"ANTEPRIMA · NON SOTTOSCRITTA":r.status==="pending"?"IN ATTESA DI VALUTAZIONE":(STATUS[r.status]||"").toUpperCase();
- txt(state,32,140,11,true,r.status==="approved"&&!draft?"#087a52":r.status==="rejected"&&!draft?"#a42739":INK);
+ txt(state,32,127,11,true,r.status==="approved"&&!draft?"#087a52":r.status==="rejected"&&!draft?"#a42739":INK);
  rule(158);title("INFORMAZIONI SULLA RICHIESTA",167);
  txt("Datore di lavoro",32,198,9,true,MUTED);txt("Tekno Consulting S.r.l.",32,211,12,true);
- txt("Dipendente",32,233,9,true,MUTED);fitted(r.employeeName,32,246,390,32,{size:13,bold:true});fitted(r.employeeCode||"—",455,246,106,32,{size:11,bold:true});
+ txt("Dipendente",32,233,9,true,MUTED);fitted(r.employeeName,32,246,530,32,{size:13,bold:true});
  txt("Tipologia",32,278,9,true,MUTED);txt(TYPES[r.type]||r.type,32,291,12,true);
  txt(r.type==="orario"?"Giorno e orario":"Periodo richiesto",32,313,9,true,MUTED);
  const period=r.type==="orario"?formatDate(r.startDate)+"   ·   "+r.startTime+" – "+r.endTime:formatDate(r.startDate)+(r.startDate===r.endDate?"":" – "+formatDate(r.endDate));
