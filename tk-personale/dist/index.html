@@ -3,13 +3,24 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101c30"><title>TK Personale | Tekno Consulting</title>
-<link rel="stylesheet" href="./style.css?v=20261223-2">
-<script type="module" src="./app.js?v=20261223-3"></script>
+<link rel="stylesheet" href="./style.css?v=20261223-4">
+<script type="module" src="./app.js?v=20261223-4"></script>
 </head>
 <body>
 <header class="topbar"><div class="top-inner"><div class="brand"><div class="logo">TK<span>.</span></div><div><strong>TEKNO CONSULTING</strong><small>PERSONALE</small></div></div><div class="header-right"><span id="mode-tag" class="mode-tag" hidden><span class="mode-long">Anteprima demo</span><span class="mode-short">Demo</span></span><button id="logout" class="button secondary small" hidden>Esci</button></div></div></header>
 <main id="root" class="shell" aria-live="polite"><div class="card loading">Caricamento…</div></main>
 <div id="toast" class="toast" role="status" hidden></div>
+<dialog id="request-sent-dialog" class="request-sent-dialog" aria-labelledby="request-sent-title" aria-describedby="request-sent-message">
+<div class="request-sent-content">
+  <div class="request-sent-icon" aria-hidden="true">✓</div>
+  <h2 id="request-sent-title">Richiesta inoltrata!</h2>
+  <p id="request-sent-message">La tua richiesta è stata inoltrata all’ufficio competente.</p>
+  <div class="request-sent-recap" id="request-sent-recap"></div>
+  <div class="request-sent-status"><span aria-hidden="true"></span>In attesa di approvazione</div>
+  <p class="request-sent-help">Potrai consultare l’esito nella sezione Le mie richieste.</p>
+  <button type="button" class="button block" id="request-sent-done" autofocus>Visualizza le mie richieste</button>
+</div>
+</dialog>
 <dialog id="decision-dialog"><form id="decision-form"><div class="dialog-top"><h2 id="decision-title">Esamina richiesta</h2><button class="icon-btn" type="button" id="close-dialog" aria-label="Chiudi">×</button></div><p id="decision-details" class="muted"></p><label for="reason">Motivazione <span class="muted">(facoltativa)</span></label><textarea id="reason" maxlength="400" rows="3" placeholder="Indica un eventuale motivo…"></textarea><p id="decision-error" class="error" hidden></p><div class="dialog-actions"><button type="button" class="button secondary" id="cancel-dialog">Annulla</button><button type="submit" class="button" id="confirm-decision">Conferma</button></div></form></dialog>
 <dialog id="sign-dialog" class="signature-dialog"><form id="sign-form">
 <div class="dialog-top"><h2 id="sign-title">Sottoscrivi richiesta</h2><button class="icon-btn" type="button" id="sign-close" aria-label="Chiudi">×</button></div>
