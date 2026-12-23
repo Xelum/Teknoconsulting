@@ -22,16 +22,69 @@ service cloud.firestore {
              && timeString(d.startTime) && timeString(d.endTime) && d.endTime > d.startTime)
             || (d.type in ['ferie','giornaliero'] && d.startTime == '' && d.endTime == ''));
     }
-    function validRequest(d) {
-      let fields = ['employeeId','employeeName','type','startDate','endDate','startTime','endTime',
+    // Activation is controlled only through the Firebase console / Admin SDK.
+    function signedWorkflow() {
+      let path = /databases/$(database)/documents/settings/documentWorkflow;
+      return exists(path) && get(path).data.enabled == true;
+    }
+    function baseFields() {
+      return ['employeeId','employeeName','type','startDate','endDate','startTime','endTime',
         'note','status','createdAt','decisionAt','decisionBy','decisionName','reason'];
-      return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+    }
+    function signedFields() {
+      return ['documentVersion','employeeCode','employeeSignature','employeeAuthTime','decisionSignature','decisionAuthTime'];
+    }
+    function validSignature(value) {
+      return value is string && value.size() > 100 && value.size() <= 80000
+        && value.matches('^data:image/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$');
+    }
+    function recentAuth(value) {
+      return value is int && request.auth.token.auth_time == value
+        && request.time.toMillis() - value * 1000 <= 300000
+        && value * 1000 <= request.time.toMillis() + 30000;
+    }
+    function validBaseRequest(d) {
+      return d.keys().hasAll(baseFields())
         && d.employeeId == request.auth.uid && d.employeeName == profile().name
         && d.employeeName is string && d.employeeName.size() > 0 && d.employeeName.size() <= 150
         && d.type in ['ferie','giornaliero','orario'] && validPeriod(d)
         && d.note is string && d.note.size() <= 400
         && d.status == 'pending' && d.createdAt == request.time
         && d.decisionAt == null && d.decisionBy == null && d.decisionName == null && d.reason == '';
+    }
+    function validLegacyRequest(d) {
+      return !signedWorkflow() && d.keys().hasOnly(baseFields()) && validBaseRequest(d);
+    }
+    function validSignedRequest(d) {
+      return signedWorkflow() && d.keys().hasAll(signedFields())
+        && d.keys().hasOnly(baseFields().concat(signedFields()))
+        && validBaseRequest(d) && d.documentVersion == 1
+        && d.employeeCode is string && d.employeeCode.size() <= 20
+        && d.employeeCode == profile().get('code', '')
+        && validSignature(d.employeeSignature) && recentAuth(d.employeeAuthTime)
+        && d.decisionSignature == null && d.decisionAuthTime == null;
+    }
+    function validDecision(d) {
+      return d.status in ['approved','rejected'] && d.decisionAt == request.time
+        && d.decisionBy == request.auth.uid && d.decisionName == profile().name
+        && d.reason is string && d.reason.size() <= 400;
+    }
+    function signedDecisionRequired() {
+      return signedWorkflow() || resource.data.get('documentVersion', 0) == 1;
+    }
+    function validLegacyDecision(d) {
+      return !signedDecisionRequired()
+        && d.diff(resource.data).affectedKeys().hasOnly(['status','decisionAt','decisionBy','decisionName','reason'])
+        && validDecision(d);
+    }
+    function validSignedDecision(d) {
+      return signedDecisionRequired()
+        && d.diff(resource.data).affectedKeys().hasOnly(['status','decisionAt','decisionBy','decisionName','reason','decisionSignature','decisionAuthTime'])
+        && validDecision(d) && validSignature(d.decisionSignature) && recentAuth(d.decisionAuthTime);
+    }
+    match /settings/documentWorkflow {
+      allow get: if enabled();
+      allow list, create, update, delete: if false;
     }
     match /profiles/{uid} {
       // The console or trusted Admin SDK creates, disables and changes roles.
@@ -42,18 +95,14 @@ service cloud.firestore {
     }
     match /requests/{id} {
       allow get, list: if isAdmin() || (isEmployee() && resource.data.employeeId == request.auth.uid);
-      allow create: if isEmployee() && validRequest(request.resource.data);
+      allow create: if isEmployee() && (validLegacyRequest(request.resource.data) || validSignedRequest(request.resource.data));
       allow update: if isAdmin()
         && resource.data.employeeId != request.auth.uid
         && resource.data.status == 'pending'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','decisionAt','decisionBy','decisionName','reason'])
-        && request.resource.data.status in ['approved','rejected']
-        && request.resource.data.decisionAt == request.time
-        && request.resource.data.decisionBy == request.auth.uid
-        && request.resource.data.decisionName == profile().name
-        && request.resource.data.reason is string && request.resource.data.reason.size() <= 400;
+        && (validLegacyDecision(request.resource.data) || validSignedDecision(request.resource.data));
       allow delete: if false;
     }
     match /{allPaths=**} { allow read, write: if false; }
   }
 }
+

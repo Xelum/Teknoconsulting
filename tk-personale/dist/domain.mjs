@@ -10,10 +10,11 @@ export function csvCell(v){let raw=String(v??"");if(/^[\s]*[=+@\-]/.test(raw)||/
 export const activeOn=(r,d)=>r.status==="approved"&&r.startDate<=d&&r.endDate>=d;
 
 // Delegation temporarily disabled. Legacy moderator accounts retain only employee access.
-export function normalizeProfile(p,uid){if(!p||p.active!==true||typeof p.name!=="string"||!p.name.trim()||!["employee","admin","moderator"].includes(p.role))return null;return {uid,name:p.name,role:p.role==="admin"?"admin":"employee",active:true};}
+export function normalizeProfile(p,uid){if(!p||p.active!==true||typeof p.name!=="string"||!p.name.trim()||!["employee","admin","moderator"].includes(p.role))return null;return {uid,name:p.name,role:p.role==="admin"?"admin":"employee",active:true,code:typeof p.code==="string"?p.code:""};}
 export const canSubmit=p=>p?.active===true&&p.role==="employee";
 export const canDecide=(p,r)=>p?.active===true&&p.role==="admin"&&!!r&&r.status==="pending"&&r.employeeId!==p.uid;
 
 // Technical addresses identify personnel accounts; they are not mailboxes.
 export const PERSONNEL_LOGIN_DOMAIN = "tk-personale.invalid";
 export function loginEmail(value){const s=String(value??"").trim();const m=/^TK[- ]?(\d{1,6})$/i.exec(s);if(m){const n=Number(m[1]);return n>0?"tk"+String(n).padStart(3,"0")+"@"+PERSONNEL_LOGIN_DOMAIN:"";}return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)?s:"";}
+

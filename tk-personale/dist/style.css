@@ -526,3 +526,81 @@ input::placeholder,textarea::placeholder{color:#70859c}
     grid-template-columns:minmax(0,1fr);gap:13px;
   }
 }
+
+
+/* Personnel document workflow. The signed record lives in Firestore; PDFs
+   are generated locally from its immutable fields, never uploaded to Pages. */
+.account-tools{display:flex;align-items:center;justify-content:space-between;gap:7px 12px;flex-wrap:wrap;margin:-4px 0 15px;min-width:0}
+.workflow-status{font-size:.77rem;font-weight:650;color:#5a718a}
+.workflow-status.enabled{display:inline-flex;align-items:center;gap:6px;color:#08734d}
+.workflow-status.enabled:before{content:"";width:7px;height:7px;border-radius:50%;background:#159367;flex-shrink:0}
+.password-link{display:inline-flex;align-items:center;gap:6px;color:#145cb9}
+.document-action{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:10px;border-top:1px solid #d5dfe9;min-width:0;flex-wrap:wrap}
+.document-state{display:flex;align-items:center;gap:6px;font-size:.81rem;font-weight:650;color:#4e647d;line-height:1.35;min-width:0;flex:1}
+.document-state .ui-icon{color:#3671ad}
+.pdf-button{flex-shrink:0;min-height:40px}
+.archive-card{grid-column:1/-1}
+.archive-filters{display:grid;grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:16px}
+.archive-entries{display:grid;gap:9px}
+.archive-entry{display:flex;gap:12px;align-items:center;padding:11px 13px;border:1.5px solid #b9c9dc;background:#fff;border-radius:12px;min-width:0}
+.archive-info{display:grid;gap:4px;min-width:0;flex:1;overflow-wrap:anywhere}
+.archive-info>strong{font-size:.96rem;color:#162e4b}
+.archive-info>span{font-size:.84rem;color:#455e77}
+.archive-info>.archive-sub{font-size:.77rem;color:#607890}
+.archive-controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end;min-width:0}
+.signature-dialog,.document-dialog{width:min(640px,calc(100% - 28px));max-width:640px;max-height:calc(100dvh - 26px);overflow-y:auto;overscroll-behavior:contain}
+.signature-dialog form{gap:14px;min-width:0}
+.sign-summary{display:grid;gap:6px;border:1.5px solid #b3c5da;background:#f5f8fc;padding:13px;border-radius:13px;min-width:0}
+.sign-summary strong{font-size:1.07rem;overflow-wrap:anywhere;color:#16304c}
+.sign-summary p{margin:0;line-height:1.45;overflow-wrap:anywhere}
+.sign-doc-id{font-size:.69rem;color:#526c8a;font-weight:700;letter-spacing:.025em;overflow-wrap:anywhere}
+.sign-summary .button{justify-self:start;margin-top:3px}
+.legacy-note{color:#8a5b0d;font-size:.85rem}
+.signature-field{min-width:0;display:grid;gap:5px}
+.signature-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.signature-heading label{min-width:0;overflow-wrap:anywhere}
+.signature-canvas{display:block;width:100%;height:auto;min-width:0;max-width:100%;aspect-ratio:3.2;border:2px solid #9db5d0;background:#fff;border-radius:12px;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.signature-field .tiny{margin:0}
+.sign-consent{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1.5px solid #b8c8db;border-radius:12px;background:#f7faff;font-size:.9rem;font-weight:600;line-height:1.4;min-width:0}
+.sign-consent input[type="checkbox"]{appearance:auto;-webkit-appearance:checkbox;width:20px;height:20px;min-width:20px;min-height:20px;max-width:20px;padding:0;margin:0;accent-color:var(--blue);flex:0 0 20px}
+.sign-consent span{min-width:0;overflow-wrap:anywhere}
+.sign-disclaimer{margin:0;line-height:1.4}
+.pdf-preview{background:#e8eef5;border:1px solid #b8c8dc;border-radius:12px;padding:9px;min-width:0;margin:0}
+.pdf-preview img{display:block;width:100%;max-width:100%;height:auto;border-radius:3px;background:#fff;box-shadow:0 1px 5px #1a2c4118}
+.document-dialog .pdf-preview{margin:12px 0 15px}
+.document-dialog .dialog-top{margin-bottom:5px}
+.document-dialog .button{text-decoration:none}
+.document-dialog .dialog-actions{position:sticky;bottom:-1px;background:white;padding-top:10px}
+@media (max-width:760px){
+ body[data-view=admin] .mobile-dock{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #root[data-mobile-tab="requests"] #document-archive,
+ #root[data-mobile-tab="calendar"] #document-archive,
+ #root[data-mobile-tab="archive"] #request-list,
+ #root[data-mobile-tab="archive"] #absence-calendar,
+ #root[data-mobile-tab="archive"] .admin-frame #stats{display:none}
+ .account-tools{margin:2px 0 8px;align-items:center}
+ .workflow-status{font-size:.76rem}
+ .password-link{font-size:.82rem;min-height:38px}
+ .archive-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #archive-search{grid-column:1/-1}
+ .archive-entry{align-items:flex-start;flex-wrap:wrap;padding:12px 10px;gap:8px}
+ .archive-info{flex:1 1 190px}
+ .archive-controls{margin-left:auto}
+ .archive-controls .button,.pdf-button{min-height:44px}
+ .signature-dialog,.document-dialog{width:calc(100% - 20px);padding:16px 13px;max-height:calc(100dvh - 20px);border-radius:16px}
+ .signature-dialog .dialog-top h2,.document-dialog .dialog-top h2{font-size:1.23rem;letter-spacing:-.02em}
+ .signature-canvas{min-height:112px;max-height:155px}
+ .signature-heading .text-button{min-height:34px}
+ .sign-consent{font-size:.92rem;padding:10px}
+ .sign-disclaimer{font-size:.78rem}
+ .signature-dialog .dialog-actions{gap:9px}
+ .signature-dialog .dialog-actions .button{min-width:0;min-height:48px;white-space:normal;padding:10px 12px}
+ .document-action{gap:8px}
+ .document-state{font-size:.79rem}
+}
+@media (max-width:380px){
+ .archive-filters{grid-template-columns:minmax(0,1fr)}
+ .archive-controls{width:100%;justify-content:space-between;margin:0}
+ .sign-consent{gap:8px}
+ .signature-dialog .dialog-actions{flex-wrap:wrap}
+}
