@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101c30"><title>TK Personale | Tekno Consulting</title>
-<link rel="stylesheet" href="./style.css?v=20261223-1">
-<script type="module" src="./app.js?v=20261223-1"></script>
+<link rel="stylesheet" href="./style.css?v=20261223-2">
+<script type="module" src="./app.js?v=20261223-2"></script>
 </head>
 <body>
 <header class="topbar"><div class="top-inner"><div class="brand"><div class="logo">TK<span>.</span></div><div><strong>TEKNO CONSULTING</strong><small>PERSONALE</small></div></div><div class="header-right"><span id="mode-tag" class="mode-tag" hidden><span class="mode-long">Anteprima demo</span><span class="mode-short">Demo</span></span><button id="logout" class="button secondary small" hidden>Esci</button></div></div></header>
@@ -16,14 +16,25 @@
 <div class="sign-summary"><span class="sign-doc-id" id="sign-doc-id"></span><strong id="sign-person"></strong><p id="sign-period"></p><p class="muted" id="sign-note"></p><p class="legacy-note" id="sign-legacy" hidden>Richiesta precedente: la firma del dipendente non è stata acquisita.</p><button class="button secondary small" type="button" id="sign-preview-button">Mostra anteprima PDF</button></div>
 <div id="sign-preview" class="pdf-preview" hidden><img id="sign-preview-image" alt="Anteprima del modulo PDF"></div>
 <div class="field" id="sign-reason-field" hidden><label for="sign-reason">Motivazione (facoltativa)</label><textarea id="sign-reason" maxlength="400" rows="2" placeholder="Indica un eventuale motivo"></textarea></div>
-<div class="signature-field"><div class="signature-heading"><label for="sign-canvas" id="signer-label">Firmatario</label><button class="text-button" type="button" id="sign-clear">Cancella</button></div><canvas id="sign-canvas" class="signature-canvas" aria-label="Spazio per la firma a mano" width="640" height="200"></canvas><p class="tiny" id="sign-pad-state" aria-live="polite">Firma nello spazio bianco</p></div>
-<label class="sign-consent"><input type="checkbox" id="sign-consent" required><span id="sign-declaration"></span></label>
-<div class="field" id="sign-password-field"><label for="sign-password">Conferma la tua password</label><input id="sign-password" type="password" autocomplete="current-password" required></div>
-<p class="tiny sign-disclaimer">Sottoscrizione elettronica semplice: non è una firma digitale qualificata. Password non registrata nel documento.</p>
+<div class="signature-field" id="sign-handwritten"><div class="signature-heading"><label for="sign-canvas" id="signer-label">Firmatario</label><button class="text-button" type="button" id="sign-clear">Cancella</button></div><canvas id="sign-canvas" class="signature-canvas" aria-label="Spazio per la firma a mano" width="640" height="200"></canvas><p class="tiny" id="sign-pad-state" aria-live="polite">Firma nello spazio bianco</p></div>
+<label class="sign-consent" id="sign-consent-field"><input type="checkbox" id="sign-consent" required><span id="sign-declaration"></span></label>
+<div class="stamp-panel" id="sign-stamp" hidden><div><strong>Firma aziendale configurata</strong><p>Confermando l'esito, autorizzi l'apposizione della firma nel documento.</p></div><img id="sign-stamp-image" alt="Firma aziendale preimpostata"></div>
+<p class="tiny sign-disclaimer">Sottoscrizione elettronica semplice: non è una firma digitale qualificata.</p>
 <p id="sign-error" class="error" role="alert" hidden></p>
 <div class="dialog-actions"><button type="button" class="button secondary" id="sign-cancel">Annulla</button><button type="submit" class="button" id="sign-confirm">Firma e invia</button></div>
 </form></dialog>
 <dialog id="document-dialog" class="document-dialog"><div class="dialog-top"><h2 id="document-title">Documento richiesta</h2><button class="icon-btn" type="button" id="document-close" aria-label="Chiudi">×</button></div><p class="muted" id="document-status"></p><p id="document-loading" class="notice">Generazione del documento…</p><div class="pdf-preview"><img id="document-image" alt="Modulo della richiesta in formato A4" hidden></div><div class="dialog-actions"><button type="button" class="button secondary" id="document-done">Chiudi</button><a class="button" id="document-download" hidden>Scarica PDF</a></div></dialog>
+<dialog id="stamp-dialog" class="signature-dialog"><form id="stamp-form">
+<div class="dialog-top"><h2>Firma amministratore</h2><button class="icon-btn" type="button" id="stamp-close" aria-label="Chiudi">×</button></div>
+<p class="muted">Configura la firma una sola volta. Verrà apposta automaticamente quando confermi un’approvazione o un rifiuto. La modifica non cambia i documenti già conclusi.</p>
+<div id="stamp-existing" class="stamp-panel" hidden><div><strong>Firma attualmente configurata</strong><p>Carica un nuovo file solo per sostituirla.</p></div><img id="stamp-existing-image" alt="Firma attuale"></div>
+<div class="field"><label for="stamp-file">Immagine della firma autorizzata</label><input id="stamp-file" type="file" accept="image/png,image/jpeg,image/webp" required></div>
+<div id="stamp-preview" class="stamp-panel" hidden><div><strong>Anteprima nuova firma</strong></div><img id="stamp-preview-image" alt="Anteprima della firma scelta"></div>
+<label class="sign-consent"><input type="checkbox" id="stamp-consent" required><span>Autorizzo l’utilizzo di questa firma solo quando confermo personalmente un esito nel portale.</span></label>
+<div class="field"><label for="stamp-password">Password (solo per configurare la firma)</label><input id="stamp-password" type="password" autocomplete="current-password" required></div>
+<p id="stamp-error" class="error" role="alert" hidden></p>
+<div class="dialog-actions"><button type="button" class="button secondary" id="stamp-cancel">Annulla</button><button type="submit" class="button" id="stamp-save" disabled>Salva firma</button></div>
+</form></dialog>
 <dialog id="password-dialog"><form id="password-form"><div class="dialog-top"><h2>Cambia password</h2><button class="icon-btn" type="button" id="password-close" aria-label="Chiudi">×</button></div><p class="muted">Scegli una password che solo tu conosci. Per recuperarla contatta l’amministrazione.</p><div class="field"><label for="old-password">Password attuale</label><input id="old-password" type="password" autocomplete="current-password" required></div><div class="field"><label for="new-password">Nuova password</label><input id="new-password" type="password" minlength="12" autocomplete="new-password" required></div><div class="field"><label for="confirm-password">Ripeti la nuova password</label><input id="confirm-password" type="password" minlength="12" autocomplete="new-password" required></div><p class="error" id="password-error" hidden></p><div class="dialog-actions"><button type="button" class="button secondary" id="password-cancel">Annulla</button><button type="submit" class="button" id="password-save">Aggiorna</button></div></form></dialog>
 </body></html>
 

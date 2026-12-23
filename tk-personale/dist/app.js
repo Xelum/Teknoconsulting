@@ -1,7 +1,7 @@
 import {firebaseConfig,expectedPersonnelProjectId} from "./config.js";
-import {TYPES,STATUS,validate,period,formatDate,today,csvCell,activeOn,normalizeProfile,canSubmit,canDecide,loginEmail} from "./domain.mjs?v=20261223-1";
-import {makeSignaturePad,signatureValid,hasEmployeeSignature,hasDecisionSignature,signatureLabel} from "./signature-v1.mjs?v=1";
-import {renderDocument} from "./document-v1.mjs?v=1";
+import {TYPES,STATUS,validate,period,formatDate,today,csvCell,activeOn,normalizeProfile,canSubmit,canDecide,loginEmail} from "./domain.mjs?v=20261223-2";
+import {makeSignaturePad,rasterizeSignature,signatureValid,hasEmployeeSignature,hasDecisionSignature,signatureLabel} from "./signature-v1.mjs?v=2";
+import {renderDocument} from "./document-v1.mjs?v=2";
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
 const root=$("root"),logout=$("logout"),dialog=$("decision-dialog");
@@ -18,7 +18,7 @@ sample("demo-5","demo-2-user","Luca Bianchi","orario",offset(start,-1),offset(st
 ];
 let current=null,requests=[],unsubscribe=null,authStop=null,profileStop=null,lib=null,auth=null,db=null,decision=null,toaster,viewToken=0;
 let filters={status:"all",type:"all",text:""};
-let signatureEnabled=false,workflowReady=false,signTask=null,signPad=null,signBusy=false,documentURL=null,docSequence=0,passwordBusy=false;
+let signatureEnabled=false,workflowReady=false,signTask=null,signPad=null,signBusy=false,documentURL=null,docSequence=0,passwordBusy=false,stampBusy=false,stampDraft=null,stampSequence=0,adminLoading=false;
 let month=start.slice(0,7),selectedDay=null;
 const initials=name=>String(name||"").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
 const icon=(name)=>`<span class="ui-icon ico-${name}" aria-hidden="true"></span>`;
@@ -60,13 +60,14 @@ function setMobileTab(id,scroll=true){
 function renderPage(){
  const isAdmin=current.role==="admin";document.body.dataset.view=isAdmin?"admin":"employee";
  const head=`<div class="page-head" id="overview"><div><div class="eyebrow">${isAdmin?"Amministrazione":"Area dipendente"}</div><h1>${isAdmin?"Ferie e permessi":"Ciao, "+esc(current.name.split(" ")[0])+"!"}</h1><p>${isAdmin?"Organizza le assenze e gestisci le richieste del personale.":"Invia e consulta le tue richieste."}</p></div><div class="header-person"><div class="today-label">${esc(longDate())}</div><div class="user-chip"><span class="avatar">${esc(initials(current.name))}</span><div><strong>${esc(current.name)}</strong><small>${isAdmin?"Amministratore":"Dipendente"}</small></div></div></div></div>`;
- const content=`${head}<div class="account-tools"><span id="workflow-status" class="workflow-status" role="status"></span>${demoMode?"":'<button type="button" class="text-button password-link" id="account-password">'+icon("lock")+' Cambia password</button>'}</div><section id="stats" class="stats" aria-label="Riepilogo richieste"></section>${isAdmin?adminLayout():employeeLayout()}`;
+ const content=`${head}<div class="account-tools"><span id="workflow-status" class="workflow-status" role="status"></span><div class="account-actions">${isAdmin&&!demoMode?'<button type="button" class="text-button password-link" id="account-stamp">'+icon("shield")+' Firma amministratore</button>':""}${demoMode?"":'<button type="button" class="text-button password-link" id="account-password">'+icon("lock")+' Cambia password</button>'}</div></div><section id="stats" class="stats" aria-label="Riepilogo richieste"></section>${isAdmin?adminLayout():employeeLayout()}`;
  root.innerHTML=isAdmin?`<div class="admin-frame"><aside class="nav-rail" aria-label="Navigazione amministrazione"><div class="rail-label">PERSONALE</div><button class="rail-link selected" data-section="overview">${icon("grid")}Panoramica</button><button class="rail-link" data-section="request-list">${icon("list")}Richieste<span class="nav-count" id="nav-count" hidden></span></button><button class="rail-link" data-section="absence-calendar">${icon("calendar")}Calendario</button><button class="rail-link" data-section="document-archive">${icon("download")}Archivio PDF</button><div class="rail-bottom">${icon("shield")}<div><strong>Area riservata</strong><small>Amministrazione</small></div></div></aside><div class="workspace">${content}</div></div>`:`<div class="employee-frame">${content}</div>`;
  root.insertAdjacentHTML("beforeend",mobileDock(isAdmin));
  root.querySelectorAll("[data-mobile-tab]").forEach(b=>b.onclick=()=>setMobileTab(b.dataset.mobileTab));
  setMobileTab(isAdmin?"requests":"request",false);
  initializeFilters();
  if($("account-password"))$("account-password").onclick=openPasswordChange;
+ if($("account-stamp"))$("account-stamp").onclick=openStampSettings;
  if(isAdmin){$("export").onclick=exportCSV;$("prev-month").onclick=()=>shiftMonth(-1);$("next-month").onclick=()=>shiftMonth(1);root.querySelectorAll("[data-section]").forEach(b=>b.onclick=()=>{root.querySelectorAll("[data-section]").forEach(x=>x.classList.toggle("selected",x===b));$(b.dataset.section)?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});});$("calendar-clear").onclick=()=>{selectedDay=null;renderCalendar()};["archive-search","archive-status","archive-month"].forEach(id=>$(id).oninput=renderArchive)}
  else initializeRequestForm();
  refreshContent();syncWorkflowUI();
@@ -89,7 +90,7 @@ function initializeRequestForm(){
  form.querySelectorAll("input[name=type]").forEach(el=>el.onchange=sync);$("start-date").onchange=sync;["end-date","start-time","end-time"].forEach(id=>$(id).oninput=duration);sync();
  form.onsubmit=async e=>{e.preventDefault();if(!canSubmit(current)||!workflowReady)return;const type=form.elements.type.value,a=$("start-date").value;const r={employeeId:current.uid,employeeName:current.name,type,startDate:a,endDate:type==="orario"?a:$("end-date").value,startTime:type==="orario"?$("start-time").value:"",endTime:type==="orario"?$("end-time").value:"",note:$("note").value.trim(),status:"pending",decisionAt:null,decisionBy:null,decisionName:null,reason:""};const error=validate(r);$("form-error").hidden=!error;$("form-error").textContent=error;if(error)return;if(signatureEnabled){openEmployeeSigning(r,form,toggleNote,sync);return}let b=$("submit-request"),token=viewToken;b.disabled=true;b.textContent="Invio…";try{if(demoMode){demoRecords.unshift({...r,id:crypto.randomUUID(),createdAt:new Date()});refreshDemo()}else await lib.addDoc(lib.collection(db,"requests"),{...r,createdAt:lib.serverTimestamp()});if(token!==viewToken||!current)return;form.reset();toggleNote(false);sync();if(handset()){filters={status:"all",type:"all",text:""};$("status-filter").value="all";$("type-filter").value="all";stats();renderEntries();setMobileTab("history")};notice("Richiesta inviata all’amministrazione.")}catch{if(token===viewToken&&$("form-error")){$("form-error").textContent="Invio non riuscito. Riprova.";$("form-error").hidden=false}}finally{if(token===viewToken&&b.isConnected){syncWorkflowUI()}}}
 }
-function openDecision(id,status){if(!current||current.role!=="admin")return;let r=requests.find(x=>x.id===id&&x.status==="pending");if(!canDecide(current,r))return;if(!workflowReady){notice("Attendi la verifica delle impostazioni.");return}if(signatureEnabled||r.documentVersion===1){openAdminSigning(r,status);return}decision={id,status};$("decision-title").textContent=status==="approved"?"Approva richiesta":"Respingi richiesta";$("decision-details").textContent=r.employeeName+" · "+TYPES[r.type]+" · "+period(r);$("reason").value="";$("decision-error").hidden=true;$("confirm-decision").textContent=status==="approved"?"Approva":"Respingi";$("confirm-decision").className="button "+(status==="approved"?"success":"danger");dialog.showModal()}
+function openDecision(id,status){if(!current||current.role!=="admin")return;let r=requests.find(x=>x.id===id&&x.status==="pending");if(!canDecide(current,r))return;if(!workflowReady){notice("Attendi la verifica delle impostazioni.");return}if(signatureEnabled||[1,2].includes(r.documentVersion)){openAdminSigning(r,status);return}decision={id,status};$("decision-title").textContent=status==="approved"?"Approva richiesta":"Respingi richiesta";$("decision-details").textContent=r.employeeName+" · "+TYPES[r.type]+" · "+period(r);$("reason").value="";$("decision-error").hidden=true;$("confirm-decision").textContent=status==="approved"?"Approva":"Respingi";$("confirm-decision").className="button "+(status==="approved"?"success":"danger");dialog.showModal()}
 $("close-dialog").onclick=$("cancel-dialog").onclick=()=>dialog.close();
 $("decision-form").onsubmit=async e=>{e.preventDefault();if(!decision||!canDecide(current,requests.find(r=>r.id===decision.id)))return;const {id,status}=decision;let b=$("confirm-decision"),token=viewToken;b.disabled=true;const updates={status,reason:$("reason").value.trim(),decisionBy:current.uid,decisionName:current.name};try{if(demoMode){let r=demoRecords.find(x=>x.id===id);if(!canDecide(current,r))throw Error("stale");Object.assign(r,updates,{decisionAt:new Date()});refreshDemo()}else{const ref=lib.doc(db,"requests",id);await lib.runTransaction(db,async transaction=>{const snap=await transaction.get(ref);if(!snap.exists()||!canDecide(current,snap.data()))throw Error("stale");transaction.update(ref,{...updates,decisionAt:lib.serverTimestamp()})})}if(token===viewToken){dialog.close();notice(status==="approved"?"Richiesta approvata.":"Richiesta respinta.")}}catch{if(token===viewToken){$("decision-error").textContent="Impossibile registrare l’esito. La richiesta potrebbe essere già stata esaminata.";$("decision-error").hidden=false}}finally{b.disabled=false}}
 function shiftMonth(n){let d=new Date(month+"-01T12:00:00Z");d.setUTCMonth(d.getUTCMonth()+n);month=d.toISOString().slice(0,7);selectedDay=null;renderCalendar()}
@@ -122,20 +123,36 @@ function renderArchive(){
  $("archive-entries").innerHTML=rows.length?rows.map(r=>`<article class="archive-entry"><span class="entry-icon">${icon("download")}</span><div class="archive-info"><strong>${esc(r.employeeName)}${r.employeeCode?" · "+esc(r.employeeCode):""}</strong><span>${esc(TYPES[r.type]||r.type)} · ${esc(period(r))}</span><span class="archive-sub">${esc(signatureLabel(r))}</span></div><div class="archive-controls"><span class="badge ${esc(r.status)}">${esc(STATUS[r.status]||r.status)}</span><button class="button secondary small" data-archive-pdf="${esc(r.id)}" ${!r.createdAt?"disabled":""}>${icon("download")}PDF</button></div></article>`).join(""):'<div class="empty">Nessun documento con questi filtri.</div>';
  $("archive-entries").querySelectorAll("[data-archive-pdf]").forEach(b=>b.onclick=()=>openDocument(b.dataset.archivePdf));
 }
-const signDialog=$("sign-dialog"),documentDialog=$("document-dialog"),passwordDialog=$("password-dialog");
+const signDialog=$("sign-dialog"),documentDialog=$("document-dialog"),passwordDialog=$("password-dialog"),stampDialog=$("stamp-dialog");
 function closeDocumentTools(){
- if(signDialog.open)signDialog.close();if(documentDialog.open)documentDialog.close();if(passwordDialog.open)passwordDialog.close();
+ if(signDialog.open)signDialog.close();if(documentDialog.open)documentDialog.close();if(passwordDialog.open)passwordDialog.close();if(stampDialog.open)stampDialog.close();clearStampSettings();adminLoading=false;
  signTask=null;signBusy=false;docSequence++;if(documentURL){URL.revokeObjectURL(documentURL);documentURL=null}
- if($("sign-password"))$("sign-password").value="";
+ $("sign-stamp-image").removeAttribute("src");
  if(passwordDialog.open===false)$("password-form").reset();
 }
 function openEmployeeSigning(r,form,toggleNote,sync){
  const id=demoMode?crypto.randomUUID():lib.doc(lib.collection(db,"requests")).id;
- signTask={kind:"employee",record:{...r,id,employeeCode:current.code||"",documentVersion:1},form,toggleNote,sync,token:viewToken};
+ signTask={kind:"employee",record:{...r,id,employeeCode:current.code||"",documentVersion:2},form,toggleNote,sync,token:viewToken};
  prepareSigning();
 }
-function openAdminSigning(r,status){
- signTask={kind:"admin",record:r,status,token:viewToken};prepareSigning();
+async function getAdministratorStamp(uid){
+ if(demoMode){
+  const c=document.createElement("canvas");c.width=400;c.height=120;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,400,120);g.fillStyle="#173353";g.font="bold 24px sans-serif";g.textAlign="center";g.fillText("FIRMA DEMO",200,48);g.font="16px sans-serif";g.fillText("Esempio non operativo",200,78);return c.toDataURL("image/png");
+ }
+ const doc=await lib.getDocFromServer(lib.doc(db,"settings","administratorSignature"));
+ const data=doc.exists()?doc.data():null;
+ return data?.ownerUid===uid&&signatureValid(data.signature)?data.signature:null;
+}
+async function openAdminSigning(r,status){
+ if(adminLoading||signDialog.open||stampDialog.open)return;
+ const token=viewToken,uid=current.uid;adminLoading=true;
+ try{
+  const stamp=await getAdministratorStamp(uid);
+  if(token!==viewToken||current?.uid!==uid||!canDecide(current,requests.find(x=>x.id===r.id)))return;
+  if(!stamp&&!demoMode){notice("Configura prima la firma amministratore.");openStampSettings();return;}
+  signTask={kind:"admin",record:r,status,token,stamp};prepareSigning();
+ }catch{if(token===viewToken)notice("Firma amministratore non accessibile. Verifica le regole aggiornate e riprova.")}
+ finally{if(token===viewToken)adminLoading=false}
 }
 function prepareSigning(){
  const t=signTask,r=t.record,isAdmin=t.kind==="admin";
@@ -146,28 +163,39 @@ function prepareSigning(){
  $("sign-note").textContent=r.note||"Nessuna nota.";$("sign-doc-id").textContent="TKP-"+r.id;
  $("sign-legacy").hidden=!isAdmin||hasEmployeeSignature(r);
  $("sign-reason-field").hidden=!isAdmin;$("sign-reason").disabled=!isAdmin;
- $("sign-password-field").hidden=demoMode;$("sign-password").disabled=demoMode;$("sign-password").required=!demoMode;
+ const automated=isAdmin;
+ $("sign-handwritten").hidden=automated;
+ $("sign-stamp").hidden=!automated;
+ if(automated)$("sign-stamp-image").src=t.stamp;else $("sign-stamp-image").removeAttribute("src");
+ $("sign-consent-field").hidden=automated;$("sign-consent").required=!automated;$("sign-consent").disabled=automated;
  $("sign-declaration").textContent=isAdmin?`Confermo di voler ${t.status==="approved"?"approvare":"respingere"} questa richiesta e sottoscrivere la decisione.`:"Confermo i dati della richiesta e dichiaro di volerla sottoscrivere e inviare.";
  $("signer-label").textContent="Firmatario: "+current.name;
- $("sign-confirm").textContent=isAdmin?(t.status==="approved"?"Firma e approva":"Firma e respingi"):"Firma e invia";
+ $("sign-confirm").textContent=isAdmin?(t.status==="approved"?"Conferma approvazione":"Conferma rifiuto"):"Firma e invia";
  $("sign-confirm").className="button "+(isAdmin?(t.status==="approved"?"success":"danger"):"");
  $("sign-reason").oninput=()=>{$("sign-consent").checked=false};
- signPad=makeSignaturePad($("sign-canvas"),$("sign-clear"),hasInk=>{$("sign-pad-state").textContent=hasInk?"Firma acquisita":"Firma nello spazio bianco";$("sign-consent").checked=false;});
+ signPad=automated?null:makeSignaturePad($("sign-canvas"),$("sign-clear"),hasInk=>{$("sign-pad-state").textContent=hasInk?"Firma acquisita":"Firma nello spazio bianco";$("sign-consent").checked=false;});
  signBusy=false;setSigningBusy(false);signDialog.showModal();
 }
 function setSigningBusy(busy){
  signBusy=busy;["sign-confirm","sign-cancel","sign-close","sign-clear","sign-preview-button","sign-consent"].forEach(id=>$(id).disabled=busy);
- $("sign-password").disabled=busy||demoMode;$("sign-reason").disabled=busy||signTask?.kind!=="admin";$("sign-canvas").style.pointerEvents=busy?"none":"";
+ $("sign-consent").disabled=busy||(signTask?.kind==="admin");$("sign-reason").disabled=busy||signTask?.kind!=="admin";$("sign-canvas").style.pointerEvents=busy?"none":"";
 }
 function signError(msg){$("sign-error").textContent=msg;$("sign-error").hidden=false}
 $("sign-close").onclick=$("sign-cancel").onclick=()=>{if(!signBusy)signDialog.close()};
 signDialog.oncancel=e=>{if(signBusy)e.preventDefault()};
-signDialog.onclose=()=>{signTask=null;signBusy=false;$("sign-password").value="";$("sign-preview-image").removeAttribute("src");$("sign-preview").hidden=true;if(signPad){signPad.reset();signPad=null}};
+signDialog.onclose=()=>{signTask=null;signBusy=false;$("sign-stamp-image").removeAttribute("src");$("sign-preview-image").removeAttribute("src");$("sign-preview").hidden=true;if(signPad){signPad.reset();signPad=null}};
 $("sign-preview-button").onclick=async()=>{
  if(!signTask)return;if(!$("sign-preview").hidden){$("sign-preview").hidden=true;$("sign-preview-button").textContent="Mostra anteprima PDF";return}
  const task=signTask,b=$("sign-preview-button");b.disabled=true;b.textContent="Generazione…";
  try{const doc=await renderDocument(task.record,{draft:task.kind==="employee"});if(signTask!==task||!signDialog.open)return;$("sign-preview-image").src=doc.preview;$("sign-preview").hidden=false;b.textContent="Chiudi anteprima PDF"}catch{if(signTask===task)signError("Anteprima non disponibile. Riprova.")}finally{if(signTask===task&&!signBusy){b.disabled=false;if($("sign-preview").hidden)b.textContent="Mostra anteprima PDF"}}
 };
+async function sessionAuthTime(uid){
+ if(demoMode)return Math.floor(Date.now()/1000);
+ const user=auth.currentUser;if(!user||user.uid!==uid)throw Error("auth");
+ const result=await user.getIdTokenResult(),t=Number(result.claims.auth_time);
+ if(!Number.isInteger(t)||t<=0||auth.currentUser?.uid!==uid)throw Error("auth");
+ return t;
+}
 async function reauthenticate(password,uid){
  if(demoMode)return Math.floor(Date.now()/1000);
  const user=auth.currentUser;if(!user||user.uid!==uid||!user.email)throw Error("auth");
@@ -182,17 +210,16 @@ function resetRequestAfterSigning(t){
 }
 $("sign-form").onsubmit=async e=>{
  e.preventDefault();const t=signTask;if(!t||signBusy||!current||t.token!==viewToken)return;
- const r=t.record,uid=current.uid,name=current.name,png=signPad?.value(),accepted=$("sign-consent").checked;
- if(!signatureValid(png))return signError("Disegna la tua firma nello spazio bianco, oppure cancella e riprova.");
- if(!accepted)return signError("Conferma la dichiarazione di sottoscrizione.");
+ const r=t.record,uid=current.uid,name=current.name,automated=t.kind==="admin",png=automated?t.stamp:signPad?.value(),accepted=$("sign-consent").checked;
+ if(!signatureValid(png))return signError(automated?"Firma amministratore non configurata.":"Disegna la tua firma nello spazio bianco, oppure cancella e riprova.");
+ if(!automated&&!accepted)return signError("Conferma la dichiarazione di sottoscrizione.");
  if(t.kind==="employee"&&(!signatureEnabled||!canSubmit(current)))return signError("Sottoscrizione non disponibile. Ricarica il portale.");
  if(t.kind==="admin"&&!canDecide(current,requests.find(x=>x.id===r.id)))return signError("La richiesta non è più in attesa.");
- const pass=$("sign-password").value,reason=$("sign-reason").value.trim();
- if(!demoMode&&!pass)return signError("Inserisci la tua password.");
+ const reason=$("sign-reason").value.trim();
  if(reason.length>400)return signError("La motivazione non può superare 400 caratteri.");
- $("sign-password").value="";$("sign-error").hidden=true;setSigningBusy(true);
+ $("sign-error").hidden=true;setSigningBusy(true);
  let authTime;
- try{authTime=await reauthenticate(pass,uid)}catch{if(signTask===t){signError("Password non verificata. Reinserisci la tua password e riprova.");setSigningBusy(false)}return}
+ try{authTime=await sessionAuthTime(uid)}catch{if(signTask===t){signError("Sessione non verificabile. Accedi nuovamente e riprova.");setSigningBusy(false)}return}
  if(signTask!==t||viewToken!==t.token||current?.uid!==uid)return;
  try{
   if(t.kind==="employee"){
@@ -202,12 +229,12 @@ $("sign-form").onsubmit=async e=>{
     else {const ref=lib.doc(db,"requests",id);await lib.setDoc(ref,{...record,createdAt:lib.serverTimestamp()})}
     if(signTask===t&&viewToken===t.token){resetRequestAfterSigning(t);signDialog.close();notice("Richiesta sottoscritta e inviata. Il PDF è nello storico.")}
   }else{
-    const updates={status:t.status,reason,decisionBy:uid,decisionName:name,decisionSignature:png,decisionAuthTime:authTime};
+    const updates={status:t.status,reason,decisionBy:uid,decisionName:name,decisionSignature:png,decisionAuthTime:authTime,...(automated?{decisionMethod:"registered-stamp"}:{})};
     if(demoMode){const original=demoRecords.find(x=>x.id===r.id);if(!canDecide(current,original))throw Error("stale");Object.assign(original,updates,{decisionAt:new Date()});refreshDemo()}
     else{const ref=lib.doc(db,"requests",r.id);await lib.runTransaction(db,async transaction=>{const snap=await transaction.get(ref);if(!snap.exists()||!canDecide(current,snap.data())||current.uid!==uid||t.token!==viewToken)throw Error("stale");transaction.update(ref,{...updates,decisionAt:lib.serverTimestamp()})})}
     if(signTask===t&&viewToken===t.token){signDialog.close();notice("Decisione sottoscritta. PDF disponibile nell’archivio.")}
   }
- }catch(error){if(signTask===t&&viewToken===t.token){signError(error?.code==="permission-denied"?"Operazione non autorizzata. Aggiorna il portale, verifica l’attivazione della firma o contatta l’amministrazione.":"Scrittura non confermata. Controlla lo storico prima di riprovare.");setSigningBusy(false)}}
+ }catch(error){if(signTask===t&&viewToken===t.token){signError(error?.code==="permission-denied"?"Operazione non autorizzata. Verifica le regole aggiornate; se la firma aziendale è stata sostituita, chiudi e riapri la richiesta.":"Scrittura non confermata. Controlla lo storico prima di riprovare.");setSigningBusy(false)}}
  finally{if(signTask===t)setSigningBusy(false)}
 };
 function openDocument(id){
@@ -221,6 +248,53 @@ function openDocument(id){
 }
 $("document-close").onclick=$("document-done").onclick=()=>documentDialog.close();
 documentDialog.onclose=()=>{docSequence++;$("document-image").removeAttribute("src");$("document-download").removeAttribute("href");if(documentURL){const old=documentURL;documentURL=null;setTimeout(()=>URL.revokeObjectURL(old),30000)}};
+function clearStampSettings(){
+ stampSequence++;stampDraft=null;
+ $("stamp-form").reset();$("stamp-preview").hidden=true;$("stamp-existing").hidden=true;
+ $("stamp-preview-image").removeAttribute("src");$("stamp-existing-image").removeAttribute("src");
+ $("stamp-error").hidden=true;$("stamp-save").disabled=true;
+}
+function stampError(message){$("stamp-error").textContent=message;$("stamp-error").hidden=false}
+async function openStampSettings(){
+ if(current?.role!=="admin"||demoMode||stampDialog.open||stampBusy)return;
+ clearStampSettings();const sequence=stampSequence,token=viewToken,uid=current.uid;
+ stampDialog.showModal();
+ try{const stamp=await getAdministratorStamp(uid);
+  if(sequence!==stampSequence||token!==viewToken||!stampDialog.open)return;
+  if(stamp){$("stamp-existing-image").src=stamp;$("stamp-existing").hidden=false}
+ }catch{if(token===viewToken&&sequence===stampSequence)stampError("Impossibile leggere la firma. Pubblica prima le nuove regole di sicurezza.")}
+}
+$("stamp-file").onchange=async()=>{
+ stampDraft=null;$("stamp-save").disabled=true;$("stamp-consent").checked=false;$("stamp-preview").hidden=true;$("stamp-preview-image").removeAttribute("src");$("stamp-error").hidden=true;
+ const file=$("stamp-file").files[0],sequence=++stampSequence;
+ if(!file)return;
+ if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>8*1024*1024){stampError("Scegli un’immagine PNG, JPG o WebP fino a 8 MB.");return}
+ const url=URL.createObjectURL(file);
+ try{
+  const image=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=url});
+  const result=rasterizeSignature(image);
+  if(sequence!==stampSequence||!stampDialog.open||current?.role!=="admin")return;
+  stampDraft=result;$("stamp-preview-image").src=result;$("stamp-preview").hidden=false;$("stamp-save").disabled=false;
+ }catch{if(sequence===stampSequence&&stampDialog.open)stampError("Immagine non leggibile. Prova con un altro file.")}finally{URL.revokeObjectURL(url)}
+};
+$("stamp-close").onclick=$("stamp-cancel").onclick=()=>{if(!stampBusy)stampDialog.close()};
+stampDialog.oncancel=e=>{if(stampBusy)e.preventDefault()};
+stampDialog.onclose=clearStampSettings;
+$("stamp-form").onsubmit=async e=>{
+ e.preventDefault();if(current?.role!=="admin"||stampBusy||!stampDialog.open)return;
+ const uid=current.uid,token=viewToken,sequence=stampSequence,png=stampDraft,pass=$("stamp-password").value;
+ if(!signatureValid(png)||!$("stamp-consent").checked||!pass)return stampError("Seleziona la firma, conferma l’autorizzazione e inserisci la password.");
+ stampBusy=true;$("stamp-password").value="";$("stamp-error").hidden=true;
+ const controls=["stamp-save","stamp-close","stamp-cancel","stamp-file","stamp-consent","stamp-password"];
+ controls.forEach(id=>$(id).disabled=true);
+ try{
+  const t=await reauthenticate(pass,uid);
+  if(token!==viewToken||sequence!==stampSequence||!stampDialog.open||current?.uid!==uid)return;
+  await lib.setDoc(lib.doc(db,"settings","administratorSignature"),{ownerUid:uid,signature:png,updatedAt:lib.serverTimestamp(),setupAuthTime:t});
+  if(token===viewToken&&sequence===stampSequence){stampDialog.close();notice("Firma amministratore salvata. Ora puoi confermare gli esiti senza firmare a mano.")}
+ }catch(error){if(token===viewToken&&sequence===stampSequence)stampError(error?.code==="permission-denied"?"Salvataggio non autorizzato. Pubblica le nuove regole.":"Salvataggio non riuscito. Controlla la password e riprova.")}
+ finally{stampBusy=false;controls.forEach(id=>$(id).disabled=false);$("stamp-save").disabled=!stampDraft||!stampDialog.open}
+};
 function openPasswordChange(){if(!current||demoMode||passwordBusy)return;$("password-form").reset();$("password-error").hidden=true;passwordDialog.showModal()}
 $("password-close").onclick=$("password-cancel").onclick=()=>{if(!passwordBusy)passwordDialog.close()};
 passwordDialog.oncancel=e=>{if(passwordBusy)e.preventDefault()};

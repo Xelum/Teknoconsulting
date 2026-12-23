@@ -1,6 +1,6 @@
 import {HEADER,FOOTER} from "./branding-v1.mjs";
-import {TYPES,STATUS,formatDate} from "./domain.mjs?v=20261223-1";
-import {hasEmployeeSignature,hasDecisionSignature,signatureLabel} from "./signature-v1.mjs";
+import {TYPES,STATUS,formatDate} from "./domain.mjs?v=20261223-2";
+import {hasEmployeeSignature,hasDecisionSignature,signatureLabel} from "./signature-v1.mjs?v=2";
 const W=595.28,H=841.89,SCALE=2.6;
 const INK="#16314d", MUTED="#4c6176", LINE="#aab9c7", BG="#f1f5f9";
 const makeCanvas=(w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;return c};
@@ -12,7 +12,7 @@ const dtime=t=>{try{const d=t?.toDate?t.toDate():new Date(t);return t&&!Number.i
 const iso=t=>{try{const d=t?.toDate?t.toDate():new Date(t);return t&&!Number.isNaN(+d)?d.toISOString():null}catch{return null}};
 const pdfId=r=>"TKP-"+String(r.id||"ANTEPRIMA");
 export function canonicalDocument(r){
- return JSON.stringify({version:1,id:String(r.id||""),documentVersion:r.documentVersion??null,employeeId:r.employeeId,employeeName:r.employeeName,employeeCode:r.employeeCode??"",type:r.type,startDate:r.startDate,endDate:r.endDate,startTime:r.startTime,endTime:r.endTime,note:r.note,status:r.status,createdAt:iso(r.createdAt),employeeSignature:r.employeeSignature??null,employeeAuthTime:r.employeeAuthTime??null,decisionAt:iso(r.decisionAt),decisionBy:r.decisionBy??null,decisionName:r.decisionName??null,reason:r.reason??"",decisionSignature:r.decisionSignature??null,decisionAuthTime:r.decisionAuthTime??null});
+ return JSON.stringify({version:1,id:String(r.id||""),documentVersion:r.documentVersion??null,employeeId:r.employeeId,employeeName:r.employeeName,employeeCode:r.employeeCode??"",type:r.type,startDate:r.startDate,endDate:r.endDate,startTime:r.startTime,endTime:r.endTime,note:r.note,status:r.status,createdAt:iso(r.createdAt),employeeSignature:r.employeeSignature??null,employeeAuthTime:r.employeeAuthTime??null,decisionAt:iso(r.decisionAt),decisionBy:r.decisionBy??null,decisionName:r.decisionName??null,reason:r.reason??"",decisionSignature:r.decisionSignature??null,decisionAuthTime:r.decisionAuthTime??null,...(r.decisionMethod?{decisionMethod:r.decisionMethod}:{})});
 }
 export async function fingerprint(r){const digest=await globalThis.crypto.subtle.digest("SHA-256",utf(canonicalDocument(r)));return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("")}
 export function jpegToPdf(jpeg,width,height){
@@ -61,7 +61,7 @@ export async function renderDocument(r,{draft=false,canvasFactory=makeCanvas,ima
  txt("Esito",32,588,9,true,MUTED);txt(draft||r.status==="pending"?"In attesa":STATUS[r.status]||r.status,32,602,12,true,r.status==="approved"&&!draft?"#087a52":r.status==="rejected"&&!draft?"#a42739":INK);
  txt("Note / motivazione",32,623,9,true,MUTED);panel(636,76);fitted(draft||r.status==="pending"?"Da compilare":r.reason||"Nessuna nota.",42,643,511,65,{size:10});
  txt("Data e ora valutazione",32,715,9,true,MUTED);txt(draft||r.status==="pending"?"—":dtime(r.decisionAt),32,728,10,true);fitted(draft||!r.decisionName?"":r.decisionName,32,742,265,24,{size:10,bold:true});
- txt("Firma del valutatore",321,715,9,true,MUTED);ctx.fillStyle="#fff";ctx.fillRect(319,728,243,43);ctx.strokeStyle=LINE;ctx.strokeRect(319,728,243,43);
+ txt(r.decisionMethod==="registered-stamp"?"Firma aziendale preimpostata":"Firma del valutatore",321,715,9,true,MUTED);ctx.fillStyle="#fff";ctx.fillRect(319,728,243,43);ctx.strokeStyle=LINE;ctx.strokeRect(319,728,243,43);
  if(!draft&&hasDecisionSignature(r)){await image(r.decisionSignature,329,730,223,39)}else txt(draft||r.status==="pending"?"Da sottoscrivere":"Firma non acquisita",331,742,9,false,MUTED);
  const hash=draft||!r.createdAt?"":await fingerprint(r);
  txt(draft?"Anteprima non valida come ricevuta.":signatureLabel(r)+" · PDF prodotto dai dati registrati; non è una firma digitale qualificata.",32,777,7.5,false,MUTED);

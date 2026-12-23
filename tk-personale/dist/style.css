@@ -604,3 +604,15 @@ input::placeholder,textarea::placeholder{color:#70859c}
  .sign-consent{gap:8px}
  .signature-dialog .dialog-actions{flex-wrap:wrap}
 }
+
+/* The administrator signs an explicitly confirmed decision with a private,
+   registered stamp. Employees retain the per-request handwriting pad. */
+.account-actions{display:flex;align-items:center;gap:6px 15px;flex-wrap:wrap;min-width:0}
+.stamp-panel{display:flex;gap:12px;align-items:center;justify-content:space-between;border:1.5px solid #b5cbd7;border-radius:12px;background:#f4f9fa;padding:12px;min-width:0}
+.stamp-panel>div{flex:1;min-width:0}
+.stamp-panel strong{font-size:.91rem;color:#17364b}
+.stamp-panel p{font-size:.82rem;line-height:1.4;margin:4px 0 0;color:#44617a}
+.stamp-panel img{display:block;width:40%;max-width:210px;max-height:100px;object-fit:contain;background:#fff;border:1px solid #c9d6e1;border-radius:6px;padding:5px;height:auto;min-width:0}
+#stamp-form input[type=file]{padding:10px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;font-size:.86rem}
+#stamp-form input[type=file]::file-selector-button{border:1px solid #b6cadd;border-radius:7px;background:#edf3fb;padding:8px;color:#23486d;font:inherit;margin-right:8px}
+@media(max-width:480px){.stamp-panel{align-items:flex-start;flex-direction:column}.stamp-panel img{width:100%;max-width:240px;min-height:65px}.account-actions{width:100%;justify-content:space-between;gap:6px}.account-actions .password-link{font-size:.8rem}}

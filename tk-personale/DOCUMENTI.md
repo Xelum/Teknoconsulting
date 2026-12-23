@@ -1,17 +1,18 @@
-# TK Personale – procedura documentale v1
+# TK Personale – procedura documentale v2
 
 La piattaforma resta pubblicata su GitHub Pages; Firebase Authentication e Cloud Firestore sono quelli del progetto dedicato `tekno-personale`. Non occorrono Firebase Storage o Hosting. Non pubblicare credenziali, richieste o firme in GitHub.
 
 ## Attivazione controllata
-1. Attendere il deploy GitHub Pages e verificare la versione 20261223-1.
+1. Attendere il deploy GitHub Pages e verificare la versione 20261223-2.
 2. In Firebase Console, progetto **tekno-personale**, Firestore → Regole, sostituire le regole del progetto con il contenuto di `tk-personale/firestore.rules`, pubblicare e verificare che la console non segnali errori.
 3. In Firestore → Dati, creare la raccolta `settings`, documento `documentWorkflow`, campo `enabled` di tipo **boolean**, valore **true**. Senza questo documento la procedura precedente resta attiva.
-4. Aggiornare le pagine e fare una prova con un dipendente e Emanuele Angeli: nuova richiesta, firma a mano, password, storico PDF; approvazione con seconda firma e password; verifica di entrambe le firme nel PDF concluso. Verificare anche la decisione negativa, smartphone e isolamento tra dipendenti. I vecchi client non possono salvare richieste unsigned dopo l'attivazione.
-5. Se occorre sospendere la nuova procedura, modificare soltanto `enabled` a false; non ripristinare regole vecchie. Le richieste già sottoscritte richiedono comunque una decisione sottoscritta.
+4. Il documento `settings/documentWorkflow` già presente resta invariato. Emanuele Angeli accede, apre **Firma amministratore**, seleziona il file aziendale autorizzato (PNG, JPG o WebP), verifica l'anteprima, conferma l'autorizzazione e inserisce la password una sola volta per salvare/modificare la configurazione. Il file non va mai caricato nel repository. L'immagine sorgente è leggibile solo dall'amministratore abilitato. In assenza della configurazione, l'amministratore non può sottoscrivere esiti.
+5. Aggiornare le pagine e fare una prova: il dipendente firma a mano, conferma l'intenzione e invia senza reinserire la password; Emanuele conferma approvazione/rifiuto con motivazione facoltativa, senza disegnare o inserire password. Il PDF conserva l'immagine aziendale apposta e il metodo di apposizione. Verificare anche smartphone e isolamento tra dipendenti. Aggiornare i client vecchi. I vecchi documenti e account sono preservati. La versione 1 resta leggibile e le richieste in attesa sono valutabili.
+6. Se occorre sospendere la nuova procedura, modificare soltanto `enabled` a false; non ripristinare regole vecchie. Le richieste già sottoscritte richiedono comunque una decisione sottoscritta.
 
 ## Dati e limiti
 - Identità e timestamp server, immagini PNG limitate per richiesta, esito e motivazione sono archiviati in Firestore. Le regole limitano lettura e scrittura ai ruoli autorizzati; i client non possono cancellare richieste, modificare i dati iniziali o riscrivere esiti conclusi.
 - I PDF A4 sono generati sul dispositivo dai dati registrati; non sono file binari immutabili conservati a norma, non sono firmati crittograficamente e non sono PDF/A. L'impronta SHA-256 è riferita ai dati, non a una firma digitale. Il codice documento è un identificativo unico non progressivo.
 - Le richieste antecedenti non acquisiscono firme retroattivamente; il documento le distingue. Se una vecchia richiesta in attesa viene decisa dopo l'attivazione, può riportare la sola firma del valutatore.
-- Le firme sono sottoscrizioni elettroniche semplici. La conferma password e autenticazione recente migliorano la tracciabilità; non sono servizi di firma avanzata, qualificata o marcatura temporale qualificata. Validare il processo con il consulente del lavoro e le misure privacy/conservazione prima di sostituire in via definitiva il cartaceo.
+- Le firme sono sottoscrizioni elettroniche semplici. Per le nuove richieste l’identità deriva dalla sessione autenticata, non da una riconferma password; l’apposizione del timbro/firma aziendale è tracciata e richiede conferma esito. Il campo authTime rappresenta il login della sessione (le richieste v1 registravano la ri-autenticazione). L’immagine è una riproduzione grafica e può essere estratta dal PDF; non è una credenziale segreta. Non sono servizi di firma avanzata, qualificata o marcatura temporale qualificata. Validare il processo con il consulente del lavoro e le misure privacy/conservazione prima di sostituire in via definitiva il cartaceo.
 - Ogni utente dovrebbe cambiare la password iniziale e mantenerla personale. Non inserire dati sanitari o altri dati non necessari nelle note. Nessun recupero via email per gli indirizzi tecnici: gestione riservata dell'amministrazione.

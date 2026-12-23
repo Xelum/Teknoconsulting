@@ -38,10 +38,24 @@ service cloud.firestore {
       return value is string && value.size() > 100 && value.size() <= 80000
         && value.matches('^data:image/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$');
     }
-    function recentAuth(value) {
-      return value is int && request.auth.token.auth_time == value
-        && request.time.toMillis() - value * 1000 <= 300000
+    function sessionAuth(value) {
+      return value is int && value > 0 && request.auth.token.auth_time == value
         && value * 1000 <= request.time.toMillis() + 30000;
+    }
+    function recentAuth(value) {
+      return sessionAuth(value) && request.time.toMillis() - value * 1000 <= 300000;
+    }
+    function stampPath() { return /databases/$(database)/documents/settings/administratorSignature; }
+    function configuredStamp(d) {
+      return exists(stampPath())
+        && get(stampPath()).data.ownerUid == request.auth.uid
+        && d.decisionSignature == get(stampPath()).data.signature;
+    }
+    function validStampConfig(d) {
+      return d.keys().hasAll(['ownerUid','signature','updatedAt','setupAuthTime'])
+        && d.keys().hasOnly(['ownerUid','signature','updatedAt','setupAuthTime'])
+        && d.ownerUid == request.auth.uid && validSignature(d.signature)
+        && d.updatedAt == request.time && recentAuth(d.setupAuthTime);
     }
     function validBaseRequest(d) {
       return d.keys().hasAll(baseFields())
@@ -58,10 +72,12 @@ service cloud.firestore {
     function validSignedRequest(d) {
       return signedWorkflow() && d.keys().hasAll(signedFields())
         && d.keys().hasOnly(baseFields().concat(signedFields()))
-        && validBaseRequest(d) && d.documentVersion == 1
+        && validBaseRequest(d) && d.documentVersion in [1,2]
         && d.employeeCode is string && d.employeeCode.size() <= 20
         && d.employeeCode == profile().get('code', '')
-        && validSignature(d.employeeSignature) && recentAuth(d.employeeAuthTime)
+        && validSignature(d.employeeSignature)
+        && ((d.documentVersion == 1 && recentAuth(d.employeeAuthTime))
+            || (d.documentVersion == 2 && sessionAuth(d.employeeAuthTime)))
         && d.decisionSignature == null && d.decisionAuthTime == null;
     }
     function validDecision(d) {
@@ -70,7 +86,7 @@ service cloud.firestore {
         && d.reason is string && d.reason.size() <= 400;
     }
     function signedDecisionRequired() {
-      return signedWorkflow() || resource.data.get('documentVersion', 0) == 1;
+      return signedWorkflow() || resource.data.get('documentVersion', 0) in [1,2];
     }
     function validLegacyDecision(d) {
       return !signedDecisionRequired()
@@ -79,12 +95,21 @@ service cloud.firestore {
     }
     function validSignedDecision(d) {
       return signedDecisionRequired()
-        && d.diff(resource.data).affectedKeys().hasOnly(['status','decisionAt','decisionBy','decisionName','reason','decisionSignature','decisionAuthTime'])
-        && validDecision(d) && validSignature(d.decisionSignature) && recentAuth(d.decisionAuthTime);
+        && d.diff(resource.data).affectedKeys().hasOnly(['status','decisionAt','decisionBy','decisionName','reason','decisionSignature','decisionAuthTime','decisionMethod'])
+        && validDecision(d) && validSignature(d.decisionSignature)
+        && d.decisionMethod == 'registered-stamp'
+        && sessionAuth(d.decisionAuthTime) && configuredStamp(d);
     }
     match /settings/documentWorkflow {
       allow get: if enabled();
       allow list, create, update, delete: if false;
+    }
+    // Only the active administrator may access the source signature. The
+    // approved/denied request retains its own immutable image snapshot.
+    match /settings/administratorSignature {
+      allow get: if isAdmin();
+      allow create, update: if isAdmin() && validStampConfig(request.resource.data);
+      allow list, delete: if false;
     }
     match /profiles/{uid} {
       // The console or trusted Admin SDK creates, disables and changes roles.
